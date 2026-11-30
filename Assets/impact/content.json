@@ -21,11 +21,11 @@
             },
             {
                 "title": "MY ROLE",
-                "content": "I was **in charge of the game design** and the documentation, while also building some of the levels. We started from scratch, with the **force impact** as the very first thing to prototype. Everything else, from the enemies to the puzzles, grew out of that one mechanic."
+                "content": "I was **in charge of the game design**, while also building some of the levels. We iterated a lot on the force impact, the game's core mechanic, trying out many different ideas before keeping the ones that worked. I also wrote the documentation to keep the whole team on the same page."
             },
             {
                 "title": "DESIGN CHALLENGES",
-                "content": "Early on, we realized the game would have to handle **thousands of cubes** at once. Optimization became the real challenge, and we had to drop a few ideas we loved. From then on, every new feature was weighed against what the game could run."
+                "content": "The school brief was to start from a **toy**: a mechanic that's fun to play with, even without a goal. Ours was the force impact, and the hard part was turning it into a real game, with enemies and puzzles designed around it. Handling **thousands of cubes** at once also meant dropping a few ideas we loved."
             }
         ],
         "titleToy": {

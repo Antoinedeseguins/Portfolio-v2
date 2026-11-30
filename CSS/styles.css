@@ -649,8 +649,9 @@ img.hero-image { object-fit: cover; }
 .about-layout { position: relative; display: grid; grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr); align-items: center; gap: clamp(28 * var(--u), 3.5 * var(--vw), 64 * var(--u)); min-height: calc(100dvh - 70 * var(--u) - var(--dock-height) - 54 * var(--u)); padding: calc(40 * var(--u)) 0; }
 .about-photo { --slant: 0deg; position: relative; justify-self: center; width: min(100%, 500 * var(--u)); height: clamp(340 * var(--u), 60 * var(--vh), 640 * var(--u)); margin: 0; }
 .about-photo-panel { position: absolute; inset: 0 9% 0 13%; overflow: hidden; border-radius: calc(4 * var(--u)); background: linear-gradient(165deg, #dfe4e7 0%, #c3ccd2 100%); box-shadow: 0 calc(34 * var(--u)) calc(60 * var(--u)) calc(-34 * var(--u)) #1c232155; transform: skewX(var(--slant)); }
-.about-photo-image { position: absolute; inset: 0 -22%; display: block; width: 144%; height: 100%; object-fit: cover; filter: grayscale(1) contrast(1.04); transform: skewX(calc(var(--slant) * -1)); transition: filter 700ms ease; }
-.about-photo:hover .about-photo-image { filter: grayscale(.15); }
+/* The photo fills the panel unzoomed and in colour, held by its bottom-left corner: the frame trims only its top (or its
+   right side where the frame is narrower than the photo). Without the old overflow it covers the panel while --slant is 0. */
+.about-photo-image { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; object-position: 0% 100%; transform: skewX(calc(var(--slant) * -1)); }
 /* A desk diorama fills the free space right of the pitch, sharing the copy's grid cell. */
 .about-room { position: relative; justify-self: end; width: calc(100% - 420 * var(--u)); height: clamp(300 * var(--u), 52 * var(--vh), 540 * var(--u)); }
 /* The canvas overflows the frame by a quarter on every side, so things can spill past it (the layout only sees the frame).
