@@ -91,6 +91,9 @@ const COFFEE_STEAM = { colour: 0xcfd6dc, shade: 0x8e99a3, opacity: .3, speed: .9
 const SUNGLASSES = { frame: 0x121416, lens: 0x26302a, rivet: 0xd5dade, gloss: .4, shine: .2 };
 // Classic cube colours, matched to the scene's existing reds, yellows and blues; the core shows between the cubies.
 const RUBIK = { white: 0xeef1f3, yellow: 0xf3d34a, red: 0xc8453b, orange: 0xe8833a, blue: 0x4a86c8, green: 0x49a868, core: 0x2b333b };
+// A click scrambles it with moves quarter turns of its outer layers, each turn seconds long with pause seconds between;
+// the next click plays them back the other way.
+const RUBIK_SPIN = { moves: 8, turn: .14, pause: .02 };
 // The note on the door: blank paper held by blue tape. Slam the doors enough times in a row (clicks within seconds)
 // and the tape gives: the note flutters down to the floor (in seconds), showing a hole knocked through the door
 // behind it (splintered rim, dark inside) with a small golden key hidden in it.
@@ -162,11 +165,32 @@ const TARS_STRIDE = { time: 2.6, steps: 4, legs: .3, arms: .025, bob: .006 };
 // Meanwhile its readout refreshes: every so often (seconds) each line is rewritten to a new length, from shortest to
 // longest (scene units).
 const TARS_READOUT = { every: .22, shortest: .005, longest: .021 };
+// A mountain bike figurine: orange frame, dark tyres on silver rims, a suspension fork (silver stanchions over dark
+// lowers), black saddle, cockpit, cranks and pedals, silver seatpost, grey chainring and sprockets; its outline's
+// colour and thickness in CSS pixels; its length on the shelf (wardrobe units).
+const MTB = {
+  frame: 0xe8833a, tyre: 0x2b333b, rim: 0xaeb5bc, hub: 0x5e6771, stanchion: 0xc9d0d6, lower: 0x2b333b,
+  black: 0x1d2126, post: 0xc9d0d6, ring: 0xaeb5bc, chain: 0x5e6771, outline: 0x1b2127, line: .5, length: .145,
+};
+// A click makes it bunny hop on the spot, in time seconds: it rears up on its back wheel (rear, radians) over the
+// first share of that time (manual), springs up (height, in its own units: metres) over the next share (air) while
+// levelling out, lands and bounces back a little (rebound, a share of the height).
+const MTB_HOP = { time: .9, manual: .3, air: .45, rear: .32, height: .35, rebound: .12 };
 // The rubber duck of rubber-duck debugging: yellow body and head, orange beak, black eyes. A click squeezes it: it
 // squashes and hops (times in seconds). Its outline: colour and thickness in CSS pixels.
 const DUCK = { body: 0xf3d34a, beak: 0xe8833a, eye: 0x1d2126, outline: 0x2b333b, line: .6, squeeze: .14, hop: .36 };
 // Matrix's red and blue pills in a blister pack: silver foil card, clear bubbles (opacity), one pill of each.
 const BLISTER = { foil: 0xc9d0d6, bubble: 0xeef4f8, opacity: .3, red: 0xd0302a, blue: 0x2f6fd0 };
+// When the pills set off the Matrix, a green rim lights up round the pack for time seconds: up to opacity over the
+// first rise of that time, then fading out. The rim runs gap (in the pack's units) outside the card's edge; its line
+// and its glow's blur in pixels of its 512 px wide picture (about 3 picture pixels to a screen pixel at 1920 px).
+const PILL_HALO = { time: 1.2, rise: .1, opacity: 1, gap: .002, line: 16, blur: 40 };
+// A snake plant (sansevieria) on the floor right of the wardrobe: pale pot, dark soil; its leaves green with yellow
+// margins (painted in the leaves' own colours, so their material stays white).
+const SANSEVIERIA = { pot: 0xc9d0d6, soil: 0x4a3a30, leaf: 0xffffff, green: 0x4f8a5b, margin: 0xd9cf6e };
+// A magnifying glass in the bottom drawer: steel rim, faintly blue glass, black handle; the glass's opacity and gloss,
+// and the opacity of the white glint across it.
+const MAGNIFIER = { lensRim: 0xc9d0d6, lensGlass: 0xd6ebf7, lensHandle: 0x1d2126, opacity: .35, shine: .1, glint: .9 };
 // Mario's ? block: golden body, white question mark with a brown drop shadow, brown rivets in the corners.
 const QUESTION_BLOCK = { body: 0xf0ad2e, mark: 0xf7f4ea, shadow: 0x8a5420, rivet: 0x8a5420 };
 // Portal's Companion Cube: dark core, light corner bumpers and edge handles, pale face plates with pink hearts.
@@ -375,6 +399,8 @@ const MATRIX = {
 const MATRIX_MESSAGE = { text: "Wake up...", size: 32, rate: 14, blink: .45, hold: 2, flicker: .12, out: .5 };
 // The whole show: the takeover, the rain, then the message typed and left a moment.
 const MATRIX_END = MATRIX.intro + MATRIX.time + MATRIX_MESSAGE.text.length / MATRIX_MESSAGE.rate + MATRIX_MESSAGE.hold;
+// Once the show is over, the pills do nothing for this many seconds.
+const MATRIX_COOLDOWN = 2;
 const GLYPHS = "01{}<>/\\#$%&*+=?!;:[]";
 function createScreenDisplay() {
   const canvas = document.createElement("canvas");
@@ -1587,6 +1613,9 @@ function buildRubiksCube() {
     cubie.position.set(x * step, y * step + size / 2, z * step);
     cube.add(cubie);
   }
+  // The grid the cubies sit on, for turning its layers.
+  cube.userData.step = step;
+  cube.userData.centre = new THREE.Vector3(0, size / 2, 0);
   return cube;
 }
 
@@ -1702,6 +1731,99 @@ function buildBlister() {
     blister.add(bubble);
   }
   return blister;
+}
+
+// A magnifying glass lying in the xy plane along +y from the end of its handle at y = 0: a black handle swelling a
+// little towards its middle, a steel ferrule and short neck, then a round steel rim holding a faintly blue glass (named
+// "lensGlass", made clear after the recolour). About .084 long, the rim .036 across.
+function buildMagnifier() {
+  const magnifier = new THREE.Group();
+  const add = (geometry, material, y) => {
+    const mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ name: material }));
+    mesh.position.y = y;
+    // All round: no edge strokes, they would only stripe it.
+    mesh.userData.noEdges = true;
+    magnifier.add(mesh);
+    return mesh;
+  };
+  const handle = [[0, 0], [.0025, .0002], [.0038, .0009], [.0045, .0022], [.0048, .004], [.005, .022], [.0047, .032],
+    [.0042, .039], [.004, .041], [0, .041]];
+  add(new THREE.LatheGeometry(handle.map(([r, y]) => new THREE.Vector2(r, y)), 24), "lensHandle", 0);
+  add(new THREE.CylinderGeometry(.0036, .0042, .004, 20), "lensRim", .043);
+  add(new THREE.CylinderGeometry(.0022, .0022, .0045, 12), "lensRim", .04725);
+  // The rim's middle, the radius of its ring and of its round section.
+  const centre = .0657, ring = .016, tube = .0018;
+  add(new THREE.TorusGeometry(ring, tube, 10, 48), "lensRim", centre);
+  const glass = add(new THREE.CylinderGeometry(ring - tube / 2, ring - tube / 2, .0012, 40).rotateX(Math.PI / 2), "lensGlass", centre);
+  glass.name = "lensGlass";
+  // Seen through, it needs no outline: the rim rings it.
+  glass.userData.noOutline = true;
+  // Where its glass is, for what is drawn on it.
+  magnifier.userData.lens = { centre, radius: ring - tube / 2, thickness: .0012 };
+  return magnifier;
+}
+
+// A snake plant in its pot, standing on y = 0: a tapered pot with a lip, soil, and stiff upright leaves fanning out
+// from the middle, each a pointed blade a little hollowed along its middle, with yellow margins (in its vertex colours,
+// which the "leaf" material must be set to use). About .58 tall, the pot .144 across.
+function buildSansevieria() {
+  const plant = new THREE.Group();
+  const potProfile = [[0, 0], [.052, 0], [.068, .118], [.072, .118], [.072, .132], [.064, .132], [.064, .11]];
+  plant.add(new THREE.Mesh(new THREE.LatheGeometry(potProfile.map(([r, y]) => new THREE.Vector2(r, y)), 40), new THREE.MeshStandardMaterial({ name: "pot" })));
+  const soil = new THREE.Mesh(new THREE.CylinderGeometry(.0645, .0645, .004, 40), new THREE.MeshStandardMaterial({ name: "soil" }));
+  soil.position.y = .112;
+  soil.userData.noEdges = true;
+  plant.add(soil);
+  // Across a leaf, edge to edge (-1 to 1), and whether it is margin there: a stop listed twice splits the colours
+  // cleanly.
+  const across = [[-1, true], [-.68, true], [-.68, false], [0, false], [.68, false], [.68, true], [1, true]];
+  const green = new THREE.Color(SANSEVIERIA.green), margin = new THREE.Color(SANSEVIERIA.margin);
+  const rows = 16;
+  // A blade rising along +y and facing +z: narrow at its foot, widest a third of the way up, then tapering to a point;
+  // hollowed by fold (its edges drawn back along -z), curving out along +z by bend, twisted by twist (radians) at its
+  // tip.
+  const blade = (height, width, bend, fold, twist) => {
+    const positions = [], colours = [], indices = [];
+    for (let r = 0; r <= rows; r++) {
+      const t = r / rows;
+      const shape = t < .3 ? .6 + .4 * Math.sin(t / .3 * Math.PI / 2) : Math.max(0, Math.cos((t - .3) / .7 * Math.PI / 2)) ** .8;
+      const turn = twist * t;
+      for (const [s, edge] of across) {
+        const x = s * width / 2 * shape, z = -fold * width * shape * s * s + bend * height * t * t;
+        positions.push(x * Math.cos(turn) + z * Math.sin(turn), t * height, -x * Math.sin(turn) + z * Math.cos(turn));
+        const colour = edge ? margin : green;
+        colours.push(colour.r, colour.g, colour.b);
+      }
+    }
+    const n = across.length;
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < n - 1; c++) {
+        if (across[c][0] === across[c + 1][0]) continue;
+        const a = r * n + c;
+        indices.push(a, a + 1, a + n + 1, a, a + n + 1, a + n);
+      }
+    }
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+    geometry.setAttribute("color", new THREE.Float32BufferAttribute(colours, 3));
+    geometry.setIndex(indices);
+    geometry.computeVertexNormals();
+    return geometry;
+  };
+  // Each leaf: which way it faces round the pot, its height and width, how far it leans out, how far from the middle
+  // it rises, and its twist. Tall ones near upright in the middle, short ones leaning out round them.
+  const leaves = [
+    [0, .46, .046, .05, .01, .2], [1.1, .4, .042, .13, .022, -.3], [2.2, .35, .04, .2, .024, .25],
+    [3.2, .44, .045, .09, .016, -.2], [4.2, .32, .038, .24, .026, .3], [5.2, .39, .042, .15, .02, -.25],
+    [.55, .27, .036, .3, .028, .15], [2.75, .25, .034, .32, .028, -.15],
+  ];
+  for (const [yaw, height, width, lean, offset, twist] of leaves) {
+    const leaf = new THREE.Mesh(blade(height, width, .06, .12, twist), new THREE.MeshStandardMaterial({ name: "leaf", side: THREE.DoubleSide }));
+    leaf.position.set(Math.sin(yaw) * offset, .108, Math.cos(yaw) * offset);
+    leaf.rotation.set(lean, yaw, 0, "YXZ");
+    plant.add(leaf);
+  }
+  return plant;
 }
 
 // Mario's ? block, standing on y = 0, .12 across: on each side a pixel-art question mark with its drop shadow and a
@@ -2093,6 +2215,99 @@ function buildTars() {
   for (const child of tars.children) child.position.y -= lowest;
   tars.userData.stride = { body, joints, lines, left };
   return tars;
+}
+
+// A hardtail mountain bike figurine, in metres (about 1.85 long, 1 tall), its tubes chunkier than life so it still
+// reads small: facing +x, its drive side (chainring) towards +z, both tyres resting on y = 0, centred on x and z.
+// Round all over, so no part gets edge strokes; its spokes are bare lines (given a stroke material once placed, and
+// never caught by clicks). Records in userData.rearContact where its back tyre touches the ground, the point it rears
+// up about, and in userData.length its length.
+function buildMountainBike() {
+  const bike = new THREE.Group();
+  const add = (geometry, material, x = 0, y = 0, z = 0) => {
+    const mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ name: material }));
+    mesh.position.set(x, y, z);
+    mesh.userData.noEdges = true;
+    bike.add(mesh);
+    return mesh;
+  };
+  // A round tube of the given radius from point a to point b, each [x, y, z].
+  const up = new THREE.Vector3(0, 1, 0);
+  const tube = (a, b, radius, material) => {
+    const from = new THREE.Vector3(...a), along = new THREE.Vector3(...b).sub(from);
+    const mesh = add(new THREE.CylinderGeometry(radius, radius, along.length(), 12), material);
+    mesh.position.copy(from).addScaledVector(along, .5);
+    mesh.quaternion.setFromUnitVectors(up, along.normalize());
+    return mesh;
+  };
+  // Wheels: a fat tyre round a slim rim, a hub as wide as the dropouts, spokes from the hub to the rim, alternately
+  // from its two ends.
+  const axle = .06, tyre = { radius: .31, thickness: .045 }, rim = { radius: .265, thickness: .014 };
+  const dropout = .075, spokes = 12;
+  const rear = [-.43, axle], front = [.72, axle];
+  const spokeEnds = [];
+  for (const [x, y] of [rear, front]) {
+    add(new THREE.TorusGeometry(tyre.radius, tyre.thickness, 10, 40), "tyre", x, y, 0);
+    add(new THREE.TorusGeometry(rim.radius, rim.thickness, 8, 40), "rim", x, y, 0);
+    add(new THREE.CylinderGeometry(.03, .03, dropout * 2, 12).rotateX(Math.PI / 2), "hub", x, y, 0);
+    for (let k = 0; k < spokes; k++) {
+      const angle = k / spokes * Math.PI * 2, cos = Math.cos(angle), sin = Math.sin(angle);
+      spokeEnds.push(x + cos * .03, y + sin * .03, (k % 2 ? 1 : -1) * dropout * .6, x + cos * rim.radius, y + sin * rim.radius, 0);
+    }
+  }
+  const spokeGeometry = new THREE.BufferGeometry();
+  spokeGeometry.setAttribute("position", new THREE.Float32BufferAttribute(spokeEnds, 3));
+  const spokeLines = new THREE.LineSegments(spokeGeometry, new THREE.LineBasicMaterial());
+  spokeLines.raycast = () => {};
+  bike.add(spokeLines);
+  // Frame: a fat down tube and head tube, the seat tube, a sloping top tube, a bottom bracket shell, and the rear
+  // triangle's chain and seat stays on both sides, spreading round the tyre to the dropouts.
+  const headBottom = [.517, .507], headTop = [.468, .617], seatTop = [-.135, .45];
+  tube([...headBottom, 0], [...headTop, 0], .045, "frame");
+  tube([0, 0, 0], [.505, .53, 0], .04, "frame");
+  tube([0, 0, 0], [...seatTop, 0], .034, "frame");
+  tube([.478, .595, 0], [-.12, .4, 0], .032, "frame");
+  tube([0, 0, -.045], [0, 0, .045], .042, "frame");
+  for (const side of [-1, 1]) {
+    tube([0, 0, side * .045], [rear[0], axle, side * dropout], .02, "frame");
+    tube([-.123, .405, side * .05], [rear[0], axle, side * dropout], .018, "frame");
+  }
+  // Suspension fork from the head tube down to the front axle: a crown across the top, silver stanchions sliding into
+  // dark lowers.
+  const forkAt = (t) => [headBottom[0] + (front[0] - headBottom[0]) * t, headBottom[1] + (axle - headBottom[1]) * t];
+  add(new THREE.BoxGeometry(.06, .035, dropout * 2 + .04), "lower", ...forkAt(.06), 0).rotation.z =
+    Math.atan2(front[0] - headBottom[0], headBottom[1] - axle);
+  for (const side of [-1, 1]) {
+    tube([...forkAt(.05), side * dropout], [...forkAt(.55), side * dropout], .02, "stanchion");
+    tube([...forkAt(.45), side * dropout], [...front, side * dropout], .027, "lower");
+  }
+  // Cockpit: headset spacers on top of the head tube, the stem reaching forward, a wide flat bar with its grips.
+  const steerTop = [headTop[0] - .019, headTop[1] + .041], stemEnd = [steerTop[0] + .08, steerTop[1] + .014];
+  tube([...headTop, 0], [...steerTop, 0], .03, "black");
+  tube([...steerTop, 0], [...stemEnd, 0], .025, "black");
+  tube([...stemEnd, -.36], [...stemEnd, .36], .016, "black");
+  for (const side of [-1, 1]) tube([...stemEnd, side * .36], [...stemEnd, side * .25], .024, "black");
+  // Seat: a silver post out of the seat tube along its slope, a black saddle, wide at the back, its nose forward.
+  tube([...seatTop, 0], [-.193, .64, 0], .02, "post");
+  add(new THREE.SphereGeometry(1, 16, 10), "black", -.21, .668, 0).scale.set(.1, .028, .07);
+  add(new THREE.SphereGeometry(1, 16, 10), "black", -.1, .664, 0).scale.set(.11, .02, .03);
+  // Drivetrain: chainring on the +z side, cranks level (drive side forward, the other back), flat pedals, sprockets on
+  // the back hub, and the chain's top and bottom runs between them.
+  add(new THREE.CylinderGeometry(.1, .1, .01, 28).rotateX(Math.PI / 2), "ring", 0, 0, .09);
+  add(new THREE.CylinderGeometry(.06, .06, .025, 20).rotateX(Math.PI / 2), "ring", rear[0], axle, .05);
+  tube([0, 0, -.105], [0, 0, .105], .02, "black");
+  for (const side of [-1, 1]) {
+    tube([0, 0, side * .105], [side * .17, 0, side * .105], .02, "black");
+    add(new THREE.BoxGeometry(.1, .022, .1), "black", side * .17, 0, side * .16);
+  }
+  for (const side of [-1, 1]) tube([0, side * .1, .09], [rear[0], axle + side * .06, .05], .008, "chain");
+  // Centred, tyres on y = 0.
+  const box = new THREE.Box3().setFromObject(bike);
+  const shift = new THREE.Vector3(-(box.min.x + box.max.x) / 2, -box.min.y, -(box.min.z + box.max.z) / 2);
+  for (const child of bike.children) child.position.add(shift);
+  bike.userData.rearContact = new THREE.Vector3(rear[0], axle - tyre.radius - tyre.thickness, 0).add(shift);
+  bike.userData.length = box.max.x - box.min.x;
+  return bike;
 }
 
 // A spilled coffee puddle: a flat blob with a wobbly outline, lying on y = 0, about .08 across.
@@ -3126,6 +3341,15 @@ function createDeskRoom() {
   cabinet.scale.setScalar(1.2);
   cabinet.position.set(.79, 0, -.02);
   room.add(cabinet);
+  // A snake plant on the floor just right of the wardrobe (whose right side is at x 1.27), a little forward. A prop:
+  // the camera fit below leaves it out.
+  const sansevieria = buildSansevieria();
+  recolour(sansevieria, SANSEVIERIA);
+  sansevieria.traverse((child) => {
+    if (child.material?.name === "leaf") child.material.vertexColors = true;
+  });
+  sansevieria.position.set(1.362, 0, -.13);
+  room.add(sansevieria);
 
   const computer = buildRetroComputer();
   recolour(computer, RETRO_PC);
@@ -3156,8 +3380,65 @@ function createDeskRoom() {
   blister.rotation.y = -.15;
   blister.scale.setScalar(1.6);
   drawers[1].add(blister);
-  // A click on the pack plays the Matrix code rain on the screen (it claims the click, so the drawer stays put).
-  blister.traverse((child) => { if (child.isMesh) child.userData.onClick = () => playMatrix(); });
+  // A click on the pack plays the Matrix code rain on the screen (it claims the click, so the drawer stays put), and
+  // a green rim lights up round it for a moment: a bright pale line just outside the card's edge in a green glow, drawn
+  // on a picture laid flat under the pack and added to the light of the drawer's floor. The picture is .12 by .09 in
+  // the pack's units (the card is .064 by .036).
+  const [haloWidth, haloDepth] = [.12, .09];
+  const haloCanvas = document.createElement("canvas");
+  haloCanvas.width = 512;
+  haloCanvas.height = Math.round(512 * haloDepth / haloWidth);
+  const haloPen = haloCanvas.getContext("2d");
+  const haloScale = haloCanvas.width / haloWidth, haloGap = PILL_HALO.gap * haloScale;
+  const haloRim = () => {
+    haloPen.beginPath();
+    haloPen.roundRect(haloCanvas.width / 2 - .032 * haloScale - haloGap, haloCanvas.height / 2 - .018 * haloScale - haloGap,
+      .064 * haloScale + haloGap * 2, .036 * haloScale + haloGap * 2, haloGap * 2);
+  };
+  // The glow: a wide green line blurred, laid three times over to build up.
+  haloPen.strokeStyle = haloPen.shadowColor = MATRIX.rain;
+  haloPen.shadowBlur = PILL_HALO.blur;
+  haloPen.lineWidth = PILL_HALO.line * 2;
+  for (let i = 0; i < 3; i++) {
+    haloRim();
+    haloPen.stroke();
+  }
+  // The line itself, crisp and pale, as the code rain's heads.
+  haloPen.shadowBlur = 0;
+  haloPen.strokeStyle = MATRIX.head;
+  haloPen.lineWidth = PILL_HALO.line;
+  haloRim();
+  haloPen.stroke();
+  const haloTexture = new THREE.CanvasTexture(haloCanvas);
+  haloTexture.colorSpace = THREE.SRGBColorSpace;
+  haloTexture.anisotropy = 8;
+  const halo = new THREE.Mesh(new THREE.PlaneGeometry(haloWidth, haloDepth).rotateX(-Math.PI / 2),
+    new THREE.MeshBasicMaterial({ map: haloTexture, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
+  halo.position.y = .0003;
+  halo.visible = false;
+  halo.raycast = () => {};
+  let haloAt = null;
+  blister.traverse((child) => {
+    if (!child.isMesh) return;
+    child.userData.onClick = () => {
+      if (!playMatrix()) return;
+      haloAt = performance.now();
+      halo.visible = true;
+    };
+  });
+  blister.add(halo);
+  parts.push({
+    object: halo, state: spring(), apply() {},
+    busy(now) {
+      if (haloAt === null) return false;
+      const u = Math.min(1, (now - haloAt) / 1000 / PILL_HALO.time), { rise } = PILL_HALO;
+      halo.material.opacity = PILL_HALO.opacity * (u < rise ? u / rise : (1 - (u - rise) / (1 - rise)) ** 2);
+      if (u < 1) return true;
+      haloAt = null;
+      halo.visible = false;
+      return false;
+    },
+  });
   // A Rubik's cube lying in the middle drawer, set back from the front but still in the part that slides out (.16).
   const rubiksCube = buildRubiksCube();
   recolour(rubiksCube, RUBIK);
@@ -3166,6 +3447,73 @@ function createDeskRoom() {
   rubiksCube.rotation.y = -.45;
   rubiksCube.userData.tips = DRAWER_JOLT.cube;
   middleDrawer.add(rubiksCube);
+  // A click on it scrambles it with a few quick quarter turns of its outer layers, picked at random; the next one plays
+  // them back the other way, solving it. It claims the click, so the drawer stays put; clicks while it turns do nothing.
+  const { step: cubieStep, centre: cubeCentre } = rubiksCube.userData;
+  const cubies = rubiksCube.children.filter((child) => child.isMesh);
+  const cubeAxes = { x: new THREE.Vector3(1, 0, 0), y: new THREE.Vector3(0, 1, 0), z: new THREE.Vector3(0, 0, 1) };
+  const cubeLayer = (cubie, axis) => Math.round((cubie.position[axis] - cubeCentre[axis]) / cubieStep);
+  const cubeTurn = new THREE.Quaternion(), cubeOffset = new THREE.Vector3(), cubeSnap = new THREE.Matrix4();
+  // Turns the cubies held (with where they were when the move began) angle radians round the move's axis.
+  const poseCubeMove = (held, { axis, turn }, angle) => {
+    cubeTurn.setFromAxisAngle(cubeAxes[axis], angle * turn);
+    for (const { cubie, position, quaternion } of held) {
+      cubie.position.copy(cubeOffset.copy(position).sub(cubeCentre).applyQuaternion(cubeTurn).add(cubeCentre));
+      cubie.quaternion.copy(cubeTurn).multiply(quaternion);
+    }
+  };
+  // Back onto the grid exactly, and square to it, so the turns never drift.
+  const snapCubie = (cubie) => {
+    for (const axis of Object.keys(cubeAxes)) cubie.position[axis] = cubeCentre[axis] + cubeLayer(cubie, axis) * cubieStep;
+    cubeSnap.makeRotationFromQuaternion(cubie.quaternion);
+    cubeSnap.elements.forEach((value, i) => { cubeSnap.elements[i] = Math.round(value); });
+    cubie.quaternion.setFromRotationMatrix(cubeSnap);
+  };
+  const scrambleMoves = () => {
+    const moves = [], names = Object.keys(cubeAxes);
+    while (moves.length < RUBIK_SPIN.moves) {
+      const axis = names[Math.floor(Math.random() * 3)], layer = Math.random() < .5 ? -1 : 1, turn = Math.random() < .5 ? -1 : 1;
+      // Never the same layer twice in a row: that could undo the last turn.
+      const last = moves.at(-1);
+      if (last && last.axis === axis && last.layer === layer) continue;
+      moves.push({ axis, layer, turn });
+    }
+    return moves;
+  };
+  // The moves playing (the next one's index, its cubies once it has begun, when the first began), and those that
+  // scrambled it while it stays scrambled.
+  let cubeSequence = null, cubeScramble = null;
+  rubiksCube.traverse((child) => {
+    if (!child.isMesh) return;
+    child.userData.onClick = () => {
+      if (cubeSequence) return;
+      const moves = cubeScramble ? cubeScramble.slice().reverse().map((move) => ({ ...move, turn: -move.turn })) : scrambleMoves();
+      cubeScramble = cubeScramble ? null : moves;
+      cubeSequence = { moves, index: 0, held: null, start: performance.now() };
+    };
+  });
+  parts.push({
+    object: rubiksCube, state: spring(), apply() {},
+    busy(now) {
+      const { turn, pause } = RUBIK_SPIN;
+      // Several moves may end between two frames when they come slowly.
+      while (cubeSequence) {
+        const move = cubeSequence.moves[cubeSequence.index];
+        cubeSequence.held ??= cubies.filter((cubie) => cubeLayer(cubie, move.axis) === move.layer)
+          .map((cubie) => ({ cubie, position: cubie.position.clone(), quaternion: cubie.quaternion.clone() }));
+        const u = reducedMotion.matches ? 1 : ((now - cubeSequence.start) / 1000 - cubeSequence.index * (turn + pause)) / turn;
+        if (u < 1) {
+          poseCubeMove(cubeSequence.held, move, Math.PI / 2 * (1 - (1 - Math.max(0, u)) ** 3));
+          return true;
+        }
+        poseCubeMove(cubeSequence.held, move, Math.PI / 2);
+        for (const { cubie } of cubeSequence.held) snapCubie(cubie);
+        cubeSequence.held = null;
+        if (++cubeSequence.index === cubeSequence.moves.length) cubeSequence = null;
+      }
+      return false;
+    },
+  });
   // A rubber duck beside it, back from the drawer front (which would hide it from above), looking out, a little
   // bigger than life so it reads. A click squeezes it (it claims the click, so the drawer stays put).
   const duck = buildRubberDuck();
@@ -3239,6 +3587,53 @@ function createDeskRoom() {
     cartridge.position.set(x, topDrawer.userData.floor + y, z);
     cartridge.rotation.z = .45 - Math.PI / 2;
   }
+  // A magnifying glass lying flat in the bottom drawer, a little bigger than life so it reads: tipped a little, as its
+  // handle is thicker than its rim, so both rest on the tray's floor; handle at the back right, glass towards the front
+  // left, set back far enough for the drawer front to leave it in view. A white glint across its glass.
+  const bottomDrawer = drawers[0];
+  const magnifier = buildMagnifier();
+  recolour(magnifier, MAGNIFIER);
+  // The glass: clear and glossy, set after the recolour, which makes every material matt and opaque.
+  const lensGlass = magnifier.getObjectByName("lensGlass");
+  Object.assign(lensGlass.material, { transparent: true, opacity: MAGNIFIER.opacity, roughness: MAGNIFIER.shine, depthWrite: false });
+  lensGlass.castShadow = false;
+  addSilhouette(magnifier, toolOutline);
+  const magnifierSize = 1.6, magnifierTip = .052;
+  magnifier.scale.setScalar(magnifierSize);
+  magnifier.position.set(.04, bottomDrawer.userData.floor + magnifierSize * (.022 * Math.sin(magnifierTip) + .005 * Math.cos(magnifierTip)), -.17);
+  magnifier.rotation.set(Math.PI / 2 + magnifierTip, -.9, 0, "YXZ");
+  // The glint, on a disc laid on the glass's upper face (the magnifier's -z): two white strokes slanting up to the right
+  // in its top left as seen from the camera (up the screen is away from it along the floor), in lens radii from the
+  // middle, a long one near the rim and a short one in. The disc's own uv runs across it as seen from above, before it
+  // is turned over onto that face. Worked out with the magnifier not yet in the drawer: its world is the drawer's, whose
+  // axes are the room's.
+  const lens = magnifier.userData.lens;
+  magnifier.updateMatrixWorld(true);
+  const glintCanvas = document.createElement("canvas");
+  glintCanvas.width = glintCanvas.height = 256;
+  const glintPen = glintCanvas.getContext("2d");
+  glintPen.strokeStyle = "#ffffff";
+  glintPen.lineWidth = 14;
+  glintPen.lineCap = "round";
+  const screenUp = new THREE.Vector3(-Math.sin(VIEW_AZIMUTH), 0, -Math.cos(VIEW_AZIMUTH));
+  const screenRight = new THREE.Vector3(Math.cos(VIEW_AZIMUTH), 0, -Math.sin(VIEW_AZIMUTH));
+  const lensWorld = magnifier.localToWorld(new THREE.Vector3(0, lens.centre, 0)), lensReach = lens.radius * magnifierSize;
+  const onGlint = (across, up) => {
+    const point = magnifier.worldToLocal(lensWorld.clone().addScaledVector(screenRight, across * lensReach).addScaledVector(screenUp, up * lensReach));
+    // The disc was turned over: its own x runs the other way to the magnifier's.
+    return [(-point.x / lens.radius + 1) / 2 * 256, (1 - ((point.y - lens.centre) / lens.radius + 1) / 2) * 256];
+  };
+  for (const [from, to] of [[[-.62, .2], [-.2, .62]], [[-.36, .14], [-.14, .36]]]) {
+    glintPen.beginPath();
+    glintPen.moveTo(...onGlint(...from));
+    glintPen.lineTo(...onGlint(...to));
+    glintPen.stroke();
+  }
+  const glintTexture = new THREE.CanvasTexture(glintCanvas);
+  glintTexture.colorSpace = THREE.SRGBColorSpace;
+  const glint = new THREE.CircleGeometry(lens.radius, 48).rotateY(Math.PI).translate(0, lens.centre, -(lens.thickness / 2 + .0002));
+  magnifier.add(new THREE.Mesh(glint, new THREE.MeshBasicMaterial({ map: glintTexture, transparent: true, opacity: MAGNIFIER.glint, depthWrite: false })));
+  bottomDrawer.add(magnifier);
   // The Nomai mask stands on a small stand at the left end of the wardrobe's top shelf (shelf top at y .651 in wardrobe units, inside
   // x .04 → .36), scaled to fit under the top, with the mask held parallel to the screen (turned and leaning back by
   // the camera's own angles): anything else looks skewed this far from the middle of the view.
@@ -3260,8 +3655,8 @@ function createDeskRoom() {
   nomai.scale.setScalar(.65);
   nomai.rotation.y = VIEW_AZIMUTH;
   cabinet.add(nomai);
-  // TARS standing in the middle of the compartment above the toolbox (shelf top at y .299 in wardrobe units), turned
-  // halfway towards the camera.
+  // TARS standing right of the middle of the compartment above the toolbox (shelf top at y .299 in wardrobe units),
+  // clear of what the open right door hides (x > .27), turned halfway towards the camera.
   const tars = buildTars();
   recolour(tars, TARS);
   // Its name, written top to bottom on a see-through picture.
@@ -3284,7 +3679,7 @@ function createDeskRoom() {
     new THREE.MeshStandardMaterial({ map: nameTexture, transparent: true, opacity: TARS.nameOpacity, roughness: 1 }));
   tarsName.position.set(0, nameplate.y, nameplate.z);
   nameplate.slab.add(tarsName);
-  tars.position.set(.2, .299, -.13);
+  tars.position.set(.24, .299, -.13);
   tars.rotation.y = VIEW_AZIMUTH / 2;
   tars.scale.setScalar(.85);
   cabinet.add(tars);
@@ -3324,6 +3719,52 @@ function createDeskRoom() {
   });
   tars.traverse((child) => {
     if (child.isMesh) child.userData.onClick = () => { strideStart ??= performance.now(); };
+  });
+  // A mountain bike figurine left of TARS on the same shelf (the wardrobe's left side has its inner face at x .04),
+  // side-on to the camera, pointing at TARS. Its round parts get a dark outline round their silhouette, its spokes are
+  // drawn like the edge strokes.
+  const bike = buildMountainBike();
+  recolour(bike, MTB);
+  addSilhouette(bike, silhouetteMaterial(MTB.outline, MTB.line));
+  bike.traverse((child) => { if (child.isLineSegments) child.material = edgeMaterial; });
+  // It rears up about its back tyre's contact point: a pivot there, the bike hung from it.
+  const bikeContact = bike.userData.rearContact;
+  const bikeHop = new THREE.Group();
+  bikeHop.position.copy(bikeContact);
+  bike.position.copy(bikeContact).negate();
+  bikeHop.add(bike);
+  const bikeStand = new THREE.Group();
+  bikeStand.position.set(.115, .299, -.14);
+  bikeStand.rotation.y = VIEW_AZIMUTH;
+  bikeStand.scale.setScalar(MTB.length / bike.userData.length);
+  bikeStand.add(bikeHop);
+  cabinet.add(bikeStand);
+  // A click makes it bunny hop: it rears up on its back wheel, springs up while levelling out, lands and bounces back a
+  // little. It claims the click, so the wardrobe stays open.
+  const hopEase = (t) => {
+    const c = Math.min(1, Math.max(0, t));
+    return c * c * (3 - 2 * c);
+  };
+  let hopStart = null;
+  parts.push({
+    object: bikeStand, state: spring(), apply() {},
+    busy(now) {
+      if (hopStart === null) return false;
+      const { time, manual, air, rear, height, rebound } = MTB_HOP;
+      const u = Math.min(1, (now - hopStart) / (time * 1000)), landed = manual + air;
+      bikeHop.rotation.z = rear * hopEase(u / manual) * (1 - hopEase((u - manual) / (air * .6)));
+      const lift = u < landed ? Math.sin(Math.PI * Math.max(0, u - manual) / air) : rebound * Math.sin(Math.PI * (u - landed) / (1 - landed));
+      bikeHop.position.y = bikeContact.y + height * lift;
+      if (u === 1) {
+        bikeHop.rotation.z = 0;
+        bikeHop.position.y = bikeContact.y;
+        hopStart = null;
+      }
+      return true;
+    },
+  });
+  bike.traverse((child) => {
+    if (child.isMesh) child.userData.onClick = () => { hopStart ??= performance.now(); };
   });
   // A small ? block kept as a souvenir in the middle of the wardrobe's middle shelf (shelf top at y .475 in wardrobe
   // units, shelf z -.23 → -.05). Set aside for now: built but not added, as a hidden mesh would still catch clicks.
@@ -3671,8 +4112,13 @@ function createDeskRoom() {
   // fried: shorted out and not yet tried again, so the next boot fails once. failing: that failed boot is playing.
   // crashShow: how far into the Matrix show the short circuit hit, if it did.
   let crashStart = null, fried = false, failing = false, crashShow = null;
-  // The Matrix code rain set off by the pills: when it started, and whether the screen was off before it.
-  let matrixStart = null, matrixWasOff = false;
+  // The Matrix code rain set off by the pills: when it started, whether the screen was off before it, and when the
+  // last one ended (played out or cut short).
+  let matrixStart = null, matrixWasOff = false, matrixOver = -Infinity;
+  const endMatrix = () => {
+    if (matrixStart !== null) matrixOver = performance.now();
+    matrixStart = null;
+  };
   const screen = addPart(computer, (t) => {
     screenMaterial.color.lerpColors(screenOff, screenOn, t);
     screenMaterial.emissive.setScalar(t * .5);
@@ -3693,24 +4139,24 @@ function createDeskRoom() {
     crashStart = performance.now();
     crashShow = matrixStart === null ? null : (crashStart - matrixStart) / 1000;
     fried = true;
-    matrixStart = null;
+    endMatrix();
   };
   // A click on the pills: the screen lights up, even with the computer off, glitches as the Matrix takes over what it
   // showed, shows the code rain and its message for a few seconds, then goes back to what it was. Not while the
-  // computer shorts out or fails to boot.
+  // computer shorts out or fails to boot, nor while a show plays or until MATRIX_COOLDOWN seconds after it. Says
+  // whether it started.
   function playMatrix() {
-    if (crashStart !== null || failing) return;
-    if (matrixStart === null) {
-      matrixWasOff = screen.state.target === 0;
-      display.keepBefore();
-    }
+    if (crashStart !== null || failing || matrixStart !== null || performance.now() - matrixOver < MATRIX_COOLDOWN * 1000) return false;
+    matrixWasOff = screen.state.target === 0;
+    display.keepBefore();
     matrixStart = performance.now();
     screen.state.target = 1;
+    return true;
   }
   // Each switch-on replays the boot; frames keep coming until the desktop is up. Right after a short circuit the
   // first try fails and cuts out; the next one works.
   screen.onToggle = (on) => {
-    matrixStart = null;
+    endMatrix();
     if (!on) { failing = false; return; }
     crashStart = null;
     poseSmoke(-1);
@@ -3734,7 +4180,7 @@ function createDeskRoom() {
     if (matrixStart !== null) {
       const seconds = (now - matrixStart) / 1000;
       if (seconds < MATRIX_END) { display.matrix(seconds); return true; }
-      matrixStart = null;
+      endMatrix();
       // Back to how it was: switched off again, or the desktop (or the rest of the boot) as before.
       if (matrixWasOff) { screen.state.target = 0; return false; }
     }
@@ -4167,7 +4613,7 @@ function createDeskRoom() {
     const hit = pickHit(event);
     // Some things on a door have a click of their own (the hearts) instead of opening or closing it.
     if (hit?.object.userData.onClick) {
-      hit.object.userData.onClick();
+      hit.object.userData.onClick(hit);
       wake();
       return;
     }

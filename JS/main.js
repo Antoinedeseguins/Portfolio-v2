@@ -1241,7 +1241,7 @@ function aboutPageMarkup() {
         </div>
       </div>
       <div class="about-room" aria-hidden="true">
-        <img class="about-room-poster" src="three.js/about/desk-room-poster-1x.webp?v=2" srcset="three.js/about/desk-room-poster-1x.webp?v=2 1x, three.js/about/desk-room-poster-2x.webp?v=2 2x" alt="" />
+        <img class="about-room-poster" src="three.js/about/desk-room-poster-1x.webp?v=3" srcset="three.js/about/desk-room-poster-1x.webp?v=3 1x, three.js/about/desk-room-poster-2x.webp?v=3 2x" alt="" />
       </div>
     </div>
   `;
@@ -1330,7 +1330,7 @@ function renderAbout(navigationDirection = -1) {
   // sliding in with the page.
   const aboutPage = projectView.firstElementChild;
   const aboutRoom = aboutPage?.querySelector(".about-room");
-  if (aboutRoom && getComputedStyle(aboutRoom).display !== "none") import(new URL("three.js/about/desk-room.js?v=365", document.baseURI).href)
+  if (aboutRoom && getComputedStyle(aboutRoom).display !== "none") import(new URL("three.js/about/desk-room.js?v=394", document.baseURI).href)
     .then(module => {
       const show = () => {
         if (!aboutPage.isConnected || aboutPage.classList.contains("page-outgoing")) return;
