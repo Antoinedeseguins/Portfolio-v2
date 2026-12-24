@@ -2,7 +2,7 @@
 <html lang="en">
 	<head>
 		<meta charset="UTF-8" />
-		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+		<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 		<meta name="theme-color" content="#f4f5f2" />
 		<meta name="description" content="Portfolio of Antoine de Seguins, Game Designer & QA Analyst: game projects, prototypes and playable experiments." />
 		<title>Antoine de Seguins | Game Designer & QA Analyst</title>
@@ -58,12 +58,12 @@
 					root.classList.add("has-intro");
 					setTimeout(() => { if (!root.classList.contains("intro-play")) root.classList.remove("has-intro"); }, 4000);
 				}
-				if (opensOnHome && matchMedia("(min-width: 1181px)").matches) {
+				if (opensOnHome && matchMedia("(min-width: 1181px) and (hover: hover), (min-width: 1441px)").matches) {
 					document.head.append(Object.assign(document.createElement("link"), {
 						rel: "preload", as: "image", href: "three.js/about/desk-room-poster-1x.webp?v=3",
 						imageSrcset: "three.js/about/desk-room-poster-1x.webp?v=3 1x, three.js/about/desk-room-poster-2x.webp?v=3 2x",
 					}));
-					for (const path of ["three.js/about/desk-room.js?v=394", "three.js/vendor/r180/three.module.js", "three.js/vendor/r180/three.core.js", "three.js/vendor/r180/GLTFLoader.js", "three.js/vendor/r180/BufferGeometryUtils.js"]) {
+					for (const path of ["three.js/about/desk-room.js?v=430", "three.js/vendor/r180/three.module.js", "three.js/vendor/r180/three.core.js", "three.js/vendor/r180/GLTFLoader.js", "three.js/vendor/r180/BufferGeometryUtils.js"]) {
 						document.head.append(Object.assign(document.createElement("link"), { rel: "modulepreload", href: path }));
 					}
 				}
@@ -74,8 +74,8 @@
 		<link href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,400;0,500;0,600;0,800;1,350;1,500&display=swap" rel="stylesheet" />
 		<!-- The name and the handwritten hello stay hidden until their fonts arrive instead of flashing a fallback. -->
 		<link href="https://fonts.googleapis.com/css2?family=Raleway:wght@400;500;600;700;800&family=Caveat:wght@400&display=block" rel="stylesheet" />
-		<link rel="stylesheet" href="CSS/styles.css?v=20261208-photo-saturate-4" />
-		<script src="JS/main.js?v=20261104-linkthumb" defer></script>
+		<link rel="stylesheet" href="CSS/styles.css?v=20261217-viewercaption2" />
+		<script src="JS/main.js?v=20261217-viewercaption" defer></script>
 	</head>
 	<body class="is-about-page">
 		<main class="portfolio">

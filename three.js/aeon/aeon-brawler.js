@@ -245,10 +245,14 @@ export function enableBrawler(title) {
   const enemyArena = () => {
     const bounds = box(title);
     const media = box(page.querySelector(".media-stack"));
-    const copy = box(title.closest(".project-copy"));
-    const stacked = media && media.right > copy.left + 40 && media.bottom <= bounds.top;
+    // In one column the copy has no box of its own (display: contents): the page's column stands in for it.
+    const column = title.closest(".project-copy");
+    const copy = box(column.getClientRects().length ? column : column.parentElement);
+    // The media share the title's column in one column, above it (the enemies come from between the two) or below it.
+    const sharesColumn = media && media.right > copy.left + 40;
+    const stacked = sharesColumn && media.bottom <= bounds.top;
     const right = Math.min(width - 60, Math.max(bounds.right + 80, copy.right - 60));
-    const left = Math.min(right, Math.max(60, bounds.left - 80, !stacked && media ? media.right + 60 : 0));
+    const left = Math.min(right, Math.max(60, bounds.left - 80, !sharesColumn && media ? media.right + 60 : 0));
     const bottom = Math.max(15, bounds.top - 12);
     const top = stacked ? Math.min(bottom, media.bottom + 48) : -56;
     return { left, right, top, bottom };

@@ -40,7 +40,9 @@ export function enableGallery(button) {
       y: Math.max(a.top + 14, Math.min(a.bottom - 14, mouse.y + Math.cos(elapsed * 53) * shake)) };
   };
   const area = () => {
-    const copy = box(title.closest(".project-copy"));
+    // In one column the copy has no box of its own (display: contents): the page's column stands in for it.
+    const column = title.closest(".project-copy");
+    const copy = box(column.getClientRects().length ? column : column.parentElement);
     const rule = page.querySelector(".project-copy > .copy-rule");
     const bottom = rule ? box(rule).top : box(title).bottom + 20;
     return { left: Math.max(0, copy.left - 16), right: Math.min(innerWidth / unit, copy.right + 16), top: Math.max(0, box(title).top - 130), bottom };

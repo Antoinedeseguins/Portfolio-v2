@@ -65,6 +65,10 @@ const PC_LED_ON = { colour: 0xff2414, glow: 1.4 };
 // While the computer is off, its power LED breathes amber like a machine on standby: from full down to low and back
 // every period seconds, glowing at most glow, redrawn rate times a second (the room isn't drawn every frame for it).
 const PC_LED_STANDBY = { colour: 0xffa31a, period: 3, low: .12, glow: 1.1, rate: 6 };
+// On standby the same LED now and then flickers in a burst, as if the hard disk were busy on its own: quick flashes of a
+// vivid green glowing glow, over its breathing. First after first seconds, then every every[0] to every[1] seconds;
+// blinks[0] to blinks[1] flashes, each lit lit[0] to lit[1] seconds with gap[0] to gap[1] seconds between.
+const PC_HDD_LED = { colour: 0x3ee060, glow: 1.4, first: 6, every: [8, 20], blinks: [2, 5], lit: [.04, .09], gap: [.05, .14] };
 // The boot sequence and desktop on the CRT.
 const SCREEN = {
   black: "#0d1013", flash: "#e8f2ff", boot: "#10161d", bar: "#f2f6fa", barTrack: "#26313c",
@@ -110,9 +114,9 @@ const HEARTS = {
   outline: "#2a1416", fill: "#e0303a", glint: "#ffffff", empty: "#5a4a4c", gleam: "#ffc2c6",
   count: 5, startHalves: 3, flourish: .7, laps: 3,
 };
-// Stickers on the wardrobe door, under the note, all painted on canvases: StarCraft's Terran emblem, Team Vitality's
-// bee, Counter-Strike's logo and Twitch's. Each has a white die-cut backing with a cut line in the shade the edge
-// strokes give the wardrobe.
+// Stickers on the wardrobe door, under the note and the Space Invader, all painted on canvases: StarCraft's Terran
+// emblem, Team Vitality's bee, Counter-Strike's logo and Twitch's. Each has a white die-cut backing with a cut line in
+// the shade the edge strokes give the wardrobe.
 // They have seen some life: a corner may have come unstuck and folded back over (how far it stands off the sticker, how
 // far in the fold runs as a share of the sticker, and how far over it turns, in degrees), and they are a little faded,
 // scuffed, grimy and nicked at the edges. A holo one's rainbow: how strongly it glows, how many bands cross it, and how
@@ -120,6 +124,9 @@ const HEARTS = {
 const STICKERS = {
   cutBacking: "#f4f5f2", cutLine: "#5e6771",
   peel: .0004, peelFrom: .14, fold: 160,
+  // Opening the door draws air past them: an unstuck corner lifts off by up to lift degrees, as gust (per door swing)
+  // builds it up and settle (seconds) lets it lie back, wavering flutter of that ripple times a second.
+  flap: { lift: 45, gust: 1.5, settle: .4, ripple: 4, flutter: .3 },
   holo: .22, holoBands: 1.2, holoShift: 3,
   // A glossy one's streak of light: how bright, how narrow (higher is narrower), how many cross it, how fast they slide,
   // and where they sit (a share of the gap between two): off the ink once the door is wide open, so it only shines on
@@ -129,6 +136,26 @@ const STICKERS = {
   // StarCraft's Terran emblem (drawn white), reprinted in black. In the game it is yellow: { colour: "#f2c12e", outline:
   // "#1d2125", width: 9 } prints it so, inside a thin dark outline (its width in the picture's pixels).
   terran: { colour: "#000000" },
+};
+// A Space Invader, the arcade's crab, cemented in small square tiles on the same door between the note and the
+// stickers, the way the street artist Invader leaves them on walls: the tiles' colour, how much their glaze varies from
+// one to the next (a share of their lightness), the grout gap between them (a share of a tile), their thickness in door
+// units and their glaze's roughness; its width and how far down from the note's bottom edge its middle sits, in note
+// widths. Its eyes (E) are dark tiles, and a thin dark border runs round it, border wide (a share of a tile's pitch).
+// Its two pincers (the bottom row) are moved apart, each spread tile pitches out sideways, to open the gap between them.
+const INVADER = {
+  colour: 0x3ccf4e, vary: .08, gap: .14, depth: .0012, roughness: .45, width: .7, down: .4, dark: 0x1b2127, border: .3,
+  spread: .4,
+  sprite: [
+    "..X.....X..",
+    "...X...X...",
+    "..XXXXXXX..",
+    ".XXEXXXEXX.",
+    "XXXXXXXXXXX",
+    "X.XXXXXXX.X",
+    "X.X.....X.X",
+    "...XX.XX...",
+  ],
 };
 // The e-sport pass on its lanyard: Vitality-yellow strap, steel clip, dark magnet, white card; sizes in note widths
 // (strap width, card width and height, how far the clip hangs below the magnet) and thickness in door units; the
@@ -172,10 +199,6 @@ const MTB = {
   frame: 0xe8833a, tyre: 0x2b333b, rim: 0xaeb5bc, hub: 0x5e6771, stanchion: 0xc9d0d6, lower: 0x2b333b,
   black: 0x1d2126, post: 0xc9d0d6, ring: 0xaeb5bc, chain: 0x5e6771, outline: 0x1b2127, line: .5, length: .145,
 };
-// A click makes it bunny hop on the spot, in time seconds: it rears up on its back wheel (rear, radians) over the
-// first share of that time (manual), springs up (height, in its own units: metres) over the next share (air) while
-// levelling out, lands and bounces back a little (rebound, a share of the height).
-const MTB_HOP = { time: .9, manual: .3, air: .45, rear: .32, height: .35, rebound: .12 };
 // The rubber duck of rubber-duck debugging: yellow body and head, orange beak, black eyes. A click squeezes it: it
 // squashes and hops (times in seconds). Its outline: colour and thickness in CSS pixels.
 const DUCK = { body: 0xf3d34a, beak: 0xe8833a, eye: 0x1d2126, outline: 0x2b333b, line: .6, squeeze: .14, hop: .36 };
@@ -202,6 +225,20 @@ const HEARTHSTONE = {
   stone: 0x9ea7b0, plinth: 0x3a4148, outline: 0x5d666f, line: .5,
   rune: 0x2fa6cc, glow: .5, runeRim: 0x14566b, runeRimWidth: .016, runeCentre: [0, 0], runeSize: 2,
 };
+// A click knocks it off its plinth, in seconds: it topples to the right over the plinth's edge in topple, lands on its
+// side on the shelf and hops hop high (wardrobe units) for hopTime, rolls on, rocking up to roll radians rock times a
+// second, dying away over damp, as it slides slide further, and lies still settle after landing.
+const HEARTHSTONE_FALL = { topple: .38, hop: .004, hopTime: .14, roll: .3, rock: 1.6, damp: .25, slide: .012, settle: 1.2 };
+// Lying there, a click casts it home, in seconds: its rune charges up from its glow to charge over charging; then the
+// stone fades out where it lies over out, stays unseen for gone, fades in on its plinth over back, its rune still lit,
+// and the rune dims back over dim. While lit it throbs: its glow above rest dips by pulse of itself and swells back,
+// steadily, pulses times a second.
+const HEARTHSTONE_CAST = { charging: 1, charge: 2.5, out: .45, gone: .15, back: .45, dim: .8, pulse: .6, pulses: 2 };
+// Meanwhile a few blue sparks drift up round it as it fades out where it lies, staying on a little once it has gone,
+// and a few others round its plinth as it fades in: how many in each place, their colour and size, how far round its
+// middle they start and how high they rise (wardrobe units), and how many times a second each rises; they show from
+// lead seconds before each fade until linger seconds after it.
+const HEARTHSTONE_SPARKS = { count: 6, colour: 0x9be8ff, size: .009, spread: .035, rise: .07, rate: .6, lead: .3, linger: .8 };
 // The cube's trip through a pair of portals, in seconds: both open, it drops into the first, shoots out of the second
 // (on the back wall above), then they close. Portals: glowing rim and paler inside, radius across and along.
 // It can be switched off (enabled: it then stays put and ignores clicks). For now (stay) it comes back out where it went
@@ -2220,8 +2257,7 @@ function buildTars() {
 // A hardtail mountain bike figurine, in metres (about 1.85 long, 1 tall), its tubes chunkier than life so it still
 // reads small: facing +x, its drive side (chainring) towards +z, both tyres resting on y = 0, centred on x and z.
 // Round all over, so no part gets edge strokes; its spokes are bare lines (given a stroke material once placed, and
-// never caught by clicks). Records in userData.rearContact where its back tyre touches the ground, the point it rears
-// up about, and in userData.length its length.
+// never caught by clicks). Records in userData.length its length.
 function buildMountainBike() {
   const bike = new THREE.Group();
   const add = (geometry, material, x = 0, y = 0, z = 0) => {
@@ -2305,7 +2341,6 @@ function buildMountainBike() {
   const box = new THREE.Box3().setFromObject(bike);
   const shift = new THREE.Vector3(-(box.min.x + box.max.x) / 2, -box.min.y, -(box.min.z + box.max.z) / 2);
   for (const child of bike.children) child.position.add(shift);
-  bike.userData.rearContact = new THREE.Vector3(rear[0], axle - tyre.radius - tyre.thickness, 0).add(shift);
   bike.userData.length = box.max.x - box.min.x;
   return bike;
 }
@@ -2622,20 +2657,27 @@ function createDeskRoom() {
     // glossy one has its dark ink varnished: a streak of light slides over it as the angle changes, the paper stays matt.
     const sticker = (source, width, x, y, tilt, peel, lift = 0, holo = false, ink = null, gloss = false) => {
       const plane = new THREE.PlaneGeometry(1, 1, 24, 24);
+      // Given a peel, turns its corner over by fold degrees (STICKERS.fold at rest); returned, so the corner can flap.
+      let corner = null;
       if (peel !== null) {
-        const position = plane.attributes.position;
+        const position = plane.attributes.position, flat = position.array.slice();
         const towards = new THREE.Vector2(Math.cos(THREE.MathUtils.degToRad(peel)), Math.sin(THREE.MathUtils.degToRad(peel)));
         // The fold line runs across that corner; everything past it turns over about it, nearly flat again.
         const reach = Math.abs(towards.x) / 2 + Math.abs(towards.y) / 2, start = reach * (1 - STICKERS.peelFrom * 2);
-        const fold = THREE.MathUtils.degToRad(STICKERS.fold);
-        for (let i = 0; i < position.count; i++) {
-          const past = position.getX(i) * towards.x + position.getY(i) * towards.y - start;
-          if (past <= 0) continue;
-          const back = past * (Math.cos(fold) - 1);
-          // Out of the door is +z here: the sticker is turned round to face into the wardrobe.
-          position.setXYZ(i, position.getX(i) + towards.x * back, position.getY(i) + towards.y * back, past * Math.sin(fold) * width + STICKERS.peel);
-        }
-        plane.computeVertexNormals();
+        corner = (degrees) => {
+          const fold = THREE.MathUtils.degToRad(degrees);
+          for (let i = 0; i < position.count; i++) {
+            const x = flat[i * 3], y = flat[i * 3 + 1];
+            const past = x * towards.x + y * towards.y - start;
+            if (past <= 0) continue;
+            const back = past * (Math.cos(fold) - 1);
+            // Out of the door is +z here: the sticker is turned round to face into the wardrobe.
+            position.setXYZ(i, x + towards.x * back, y + towards.y * back, past * Math.sin(fold) * width + STICKERS.peel);
+          }
+          position.needsUpdate = true;
+          plane.computeVertexNormals();
+        };
+        corner(STICKERS.fold);
       }
       const mesh = new THREE.Mesh(plane, new THREE.MeshStandardMaterial({ roughness: 1, alphaTest: .5, visible: false }));
       if (holo) {
@@ -2697,6 +2739,7 @@ function createDeskRoom() {
       const image = new Image();
       image.onload = () => apply(dieCutImage(ink ? inkImage(image, ink) : image));
       image.src = new URL(`./${source}`, import.meta.url).href;
+      return corner;
     };
 
     // Spread out down the door under the note, zigzagging from side to side, each at its own angle. In note widths:
@@ -2705,16 +2748,16 @@ function createDeskRoom() {
     const at = (across, down) => [face.centre + note * across, face.top - note * (1.825 + down)];
 
     // StarCraft's Terran emblem (terran.png), centred above the Vitality bee, its black ink glossy.
-    sticker("terran.png", note * .75, ...at(0, 1.1), -6, null, 0, false, STICKERS.terran, true);
+    sticker("terran.png", note * .75, ...at(0, 1.25), -6, null, 0, false, STICKERS.terran, true);
 
     // Team Vitality's bee, from the team's logo (vita.webp), on the left, a holo one.
-    sticker("vita.webp", note * .65, ...at(.2, 2.25), 10, null, 0, true);
+    sticker("vita.webp", note * .65, ...at(.2, 2.37), 10, null, 0, true);
 
     // Counter-Strike's logo (cs.png, on a white surround), on the right.
-    sticker("cs.png", note * .6, ...at(-.16, 3.2), -8, null, .0008);
+    sticker("cs.png", note * .6, ...at(-.16, 3.28), -8, null, .0008);
 
-    // Twitch's logo (twitch.png), on the left, peeling at its top left.
-    sticker("twitch.png", note * .68, ...at(.18, 4.15), 6, 130);
+    // Twitch's logo (twitch.png), on the left, peeling at its top left: its corner is returned, to flap in the draught.
+    return sticker("twitch.png", note * .68, ...at(.18, 4.15), 6, 130);
   }
 
   // An e-sport event pass on a lanyard, hung from a magnet on the same door, to the right of the Vitality sticker,
@@ -2723,7 +2766,7 @@ function createDeskRoom() {
   function addLanyard(door, face) {
     const note = face.width * .68;
     const pivot = new THREE.Group();
-    pivot.position.set(face.centre - note * .36, face.top - note * (1.825 + 1.74), face.inner - .003);
+    pivot.position.set(face.centre - note * .36, face.top - note * (1.825 + 1.86), face.inner - .003);
     // Turned round like the stickers, so +z points out of the door.
     pivot.rotation.set(0, Math.PI, 0);
     door.add(pivot);
@@ -2770,6 +2813,49 @@ function createDeskRoom() {
     cardBox.add(print);
     pivot.add(lanyard);
     return pivot;
+  }
+
+  // The tiled Space Invader on the same door (see INVADER), straight like a mosaic cemented on a wall, centred under the
+  // note: one box per tile, each glazed a little lighter or darker, and its border made of thin flat strips along every
+  // tile side that faces out, lying under the tiles; all in one mesh.
+  function addInvader(door, face) {
+    const note = face.width * .68;
+    const { sprite, depth } = INVADER;
+    const columns = sprite[0].length, rows = sprite.length;
+    const pitch = note * INVADER.width / columns, tile = pitch * (1 - INVADER.gap), border = pitch * INVADER.border;
+    const body = new THREE.Color(INVADER.colour), dark = new THREE.Color(INVADER.dark), shade = new THREE.Color();
+    // Seeded, so the glaze is the same at every visit.
+    let seed = 7;
+    const random = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+    const filled = (row, column) => (sprite[row]?.[column] ?? ".") !== ".";
+    const pieces = [];
+    // A box width × height × thick in one colour, its middle (x, y) from the middle of the cell (row, column) as the
+    // viewer sees it (x to the right, y up) and z along the door's thickness. A pincer's cells sit spread further out.
+    const piece = (row, column, x, y, width, height, thick, z, colour) => {
+      const box = new THREE.BoxGeometry(width, height, thick);
+      const spread = row === rows - 1 ? Math.sign(column - (columns - 1) / 2) * INVADER.spread * pitch : 0;
+      // The door's +x is the viewer's left.
+      box.translate((columns / 2 - .5 - column) * pitch - x - spread, (rows / 2 - .5 - row) * pitch + y, z);
+      const colours = new Float32Array(box.attributes.position.count * 3);
+      for (let i = 0; i < colours.length; i += 3) colour.toArray(colours, i);
+      box.setAttribute("color", new THREE.BufferAttribute(colours, 3));
+      pieces.push(box);
+    };
+    // The border strips are a third as thick as the tiles, against the door like them.
+    const flat = depth / 3, under = depth / 2 - flat / 2, out = tile / 2 + border / 2, long = tile + border * 2;
+    sprite.forEach((line, row) => [...line].forEach((cell, column) => {
+      if (cell === ".") return;
+      piece(row, column, 0, 0, tile, tile, depth, 0, shade.copy(cell === "E" ? dark : body).offsetHSL(0, 0, (random() - .5) * INVADER.vary));
+      // Each strip runs past the tile's corners by its own width, so the strips meet round corners and across the gaps.
+      if (!filled(row - 1, column)) piece(row, column, 0, out, long, border, flat, under, dark);
+      if (!filled(row + 1, column)) piece(row, column, 0, -out, long, border, flat, under, dark);
+      if (!filled(row, column + 1)) piece(row, column, out, 0, border, long, flat, under, dark);
+      if (!filled(row, column - 1)) piece(row, column, -out, 0, border, long, flat, under, dark);
+    }));
+    const invader = new THREE.Mesh(mergeGeometries(pieces), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: INVADER.roughness }));
+    invader.receiveShadow = true;
+    invader.position.set(face.centre, face.top - note * (1.825 + INVADER.down), face.inner - INVADER.depth / 2 - .0002);
+    door.add(invader);
   }
 
   // A picture with a transparent surround reprinted in one colour, inside an outline of another width wide if given, on
@@ -3136,7 +3222,8 @@ function createDeskRoom() {
   const leftFace = doorFace(doorLeft);
   const pinned = addNote(doorLeft, leftFace);
   addHearts(doorLeft, leftFace);
-  addStickers(doorLeft, leftFace);
+  const twitchCorner = addStickers(doorLeft, leftFace);
+  addInvader(doorLeft, leftFace);
   const lanyard = addLanyard(doorLeft, leftFace);
   const doors = addPart(cabinet, (t) => { doorLeft.rotation.y = -t * 1.9; doorRight.rotation.y = t * 1.9; });
   // The pass swings from its magnet: each jolt of the door (its swing speeding up or slowing down) or a click on it
@@ -3200,6 +3287,22 @@ function createDeskRoom() {
       if (noteLift < .01) noteLift = 0;
       pinned.bend(noteLift * NOTE.lift, notePhase);
       return noteLift > 0;
+    },
+  });
+  // The same draught catches the Twitch sticker's unstuck corner: it lifts off, flutters and lies back.
+  let flapLift = 0, flapPhase = 0, flapClock = 0;
+  parts.push({
+    object: doorLeft, state: spring(), apply() {},
+    busy(now) {
+      if (!flapLift && doors.state.velocity <= 0) return (flapClock = 0), false;
+      const { lift, gust, settle, ripple, flutter } = STICKERS.flap;
+      const dt = flapClock ? Math.min(.033, (now - flapClock) / 1000) : 0;
+      flapClock = now;
+      flapLift = Math.min(1, flapLift + Math.max(0, doors.state.velocity) * gust * dt) * Math.exp(-dt / settle);
+      flapPhase += dt * ripple;
+      if (flapLift < .01) flapLift = 0;
+      twitchCorner(STICKERS.fold - flapLift * lift * (1 - flutter + flutter * Math.sin(flapPhase * Math.PI * 2)));
+      return flapLift > 0;
     },
   });
   const sway = new THREE.Quaternion(), swayAxis = new THREE.Vector3(0, 0, 1);
@@ -3727,45 +3830,12 @@ function createDeskRoom() {
   recolour(bike, MTB);
   addSilhouette(bike, silhouetteMaterial(MTB.outline, MTB.line));
   bike.traverse((child) => { if (child.isLineSegments) child.material = edgeMaterial; });
-  // It rears up about its back tyre's contact point: a pivot there, the bike hung from it.
-  const bikeContact = bike.userData.rearContact;
-  const bikeHop = new THREE.Group();
-  bikeHop.position.copy(bikeContact);
-  bike.position.copy(bikeContact).negate();
-  bikeHop.add(bike);
   const bikeStand = new THREE.Group();
   bikeStand.position.set(.115, .299, -.14);
   bikeStand.rotation.y = VIEW_AZIMUTH;
   bikeStand.scale.setScalar(MTB.length / bike.userData.length);
-  bikeStand.add(bikeHop);
+  bikeStand.add(bike);
   cabinet.add(bikeStand);
-  // A click makes it bunny hop: it rears up on its back wheel, springs up while levelling out, lands and bounces back a
-  // little. It claims the click, so the wardrobe stays open.
-  const hopEase = (t) => {
-    const c = Math.min(1, Math.max(0, t));
-    return c * c * (3 - 2 * c);
-  };
-  let hopStart = null;
-  parts.push({
-    object: bikeStand, state: spring(), apply() {},
-    busy(now) {
-      if (hopStart === null) return false;
-      const { time, manual, air, rear, height, rebound } = MTB_HOP;
-      const u = Math.min(1, (now - hopStart) / (time * 1000)), landed = manual + air;
-      bikeHop.rotation.z = rear * hopEase(u / manual) * (1 - hopEase((u - manual) / (air * .6)));
-      const lift = u < landed ? Math.sin(Math.PI * Math.max(0, u - manual) / air) : rebound * Math.sin(Math.PI * (u - landed) / (1 - landed));
-      bikeHop.position.y = bikeContact.y + height * lift;
-      if (u === 1) {
-        bikeHop.rotation.z = 0;
-        bikeHop.position.y = bikeContact.y;
-        hopStart = null;
-      }
-      return true;
-    },
-  });
-  bike.traverse((child) => {
-    if (child.isMesh) child.userData.onClick = () => { hopStart ??= performance.now(); };
-  });
   // A small ? block kept as a souvenir in the middle of the wardrobe's middle shelf (shelf top at y .475 in wardrobe
   // units, shelf z -.23 → -.05). Set aside for now: built but not added, as a hidden mesh would still catch clicks.
   const questionBlock = buildQuestionBlock();
@@ -4019,6 +4089,144 @@ function createDeskRoom() {
   hearthstoneSpot.scale.setScalar(cabinet.scale.x);
   hearthstoneSpot.add(plinth, hearthstone);
   room.add(hearthstoneSpot);
+  // A click on it or its plinth knocks it over (see HEARTHSTONE_FALL); lying there, the next one casts it home (see
+  // HEARTHSTONE_CAST). Clicks while it moves do nothing.
+  const cast = HEARTHSTONE_CAST;
+  // To fade it out and in: its stone, outline and rune see-through, its strokes its own copy (kept in step with the
+  // room's by resize), and the rune drawn after the stone so it stays on top. At 1 it looks as solid as ever, at 0 it
+  // is hidden; it casts no shadow while it fades.
+  const stoneMesh = hearthstone.children[0], stoneMeshes = [];
+  const stoneStrokes = edgeMaterial.clone();
+  strokeMaterials.push(stoneStrokes);
+  hearthstone.traverse((child) => {
+    if (child.isLineSegments) child.material = stoneStrokes;
+    else if (child.isMesh) {
+      child.material.transparent = true;
+      stoneMeshes.push(child);
+    }
+  });
+  rune.renderOrder = 1;
+  const fadeStone = (alpha) => {
+    hearthstone.visible = alpha > 0;
+    for (const mesh of stoneMeshes) mesh.material.opacity = alpha;
+    stoneStrokes.opacity = edgeMaterial.opacity * alpha;
+    stoneMesh.castShadow = alpha === 1;
+  };
+  // The sparks: soft dots of light, white in the middle, tinted blue. Always shown, unseen until they light up, so their
+  // shader compiles with the rest instead of on the first cast.
+  const sparkCanvas = document.createElement("canvas");
+  sparkCanvas.width = sparkCanvas.height = 64;
+  const sparkPen = sparkCanvas.getContext("2d");
+  const sparkGlow = sparkPen.createRadialGradient(32, 32, 0, 32, 32, 32);
+  sparkGlow.addColorStop(0, "rgba(255, 255, 255, 1)");
+  sparkGlow.addColorStop(.25, "rgba(255, 255, 255, .6)");
+  sparkGlow.addColorStop(1, "rgba(255, 255, 255, 0)");
+  sparkPen.fillStyle = sparkGlow;
+  sparkPen.fillRect(0, 0, 64, 64);
+  const sparkTexture = new THREE.CanvasTexture(sparkCanvas);
+  sparkTexture.colorSpace = THREE.SRGBColorSpace;
+  // The first ones for where it lies, the others for its plinth.
+  const stoneSparks = Array.from({ length: HEARTHSTONE_SPARKS.count * 2 }, (_, i) => {
+    const spark = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: sparkTexture, color: HEARTHSTONE_SPARKS.colour, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false,
+    }));
+    spark.raycast = () => {};
+    spark.scale.setScalar(HEARTHSTONE_SPARKS.size);
+    // Each from its own spot round the middle and at its own point of its rise, so they don't move in step.
+    const angle = i * 2.4, out = HEARTHSTONE_SPARKS.spread * (.5 + .5 * ((i * .618) % 1));
+    spark.userData = { x: Math.cos(angle) * out, z: Math.sin(angle) * out, rise: (i * .37) % 1 };
+    hearthstoneSpot.add(spark);
+    return spark;
+  });
+  const castEase = (t) => {
+    const c = Math.min(1, Math.max(0, t));
+    return c * c * (3 - 2 * c);
+  };
+  // Where it stands, and where it lies once knocked over: on its side, its +x side down so its face still looks out,
+  // toppled over the plinth's top edge on the right; its middle as high off the shelf as that side reaches out.
+  const castRest = hearthstone.position.y;
+  const stoneGeometry = hearthstone.children[0].geometry;
+  stoneGeometry.computeBoundingBox();
+  const stoneSide = stoneGeometry.boundingBox.max.x * hearthstoneSize;
+  const stoneEdge = new THREE.Vector2(plinth.geometry.parameters.radiusTop, plinthHeight);
+  // From that edge to the stone's middle, which a quarter turn about the edge brings down onto the shelf.
+  const stoneArm = new THREE.Vector2(0, castRest).sub(stoneEdge);
+  const stoneLanded = stoneEdge.x + stoneArm.y, stoneLying = stoneLanded + HEARTHSTONE_FALL.slide;
+  // The middle of its length lying there (its top end lies towards +x).
+  const stoneMiddle = stoneLying + (stoneGeometry.boundingBox.min.y + stoneGeometry.boundingBox.max.y) / 2 * hearthstoneSize;
+  const poseStone = (x, y, turn) => {
+    hearthstone.position.set(x, y, 0);
+    hearthstone.rotation.z = turn;
+  };
+  let fallStart = null, castStart = null, fallen = false;
+  parts.push({
+    object: hearthstone, state: spring(), apply() {},
+    busy(now) {
+      if (fallStart !== null) {
+        const seconds = (now - fallStart) / 1000, { topple, hop, hopTime, roll, rock, damp, slide, settle } = HEARTHSTONE_FALL;
+        if (seconds < topple) {
+          // Turning faster and faster about the plinth's edge, its middle eased down to exactly its lying height.
+          const k = (seconds / topple) ** 2, turn = -Math.PI / 2 * k, cos = Math.cos(turn), sin = Math.sin(turn);
+          poseStone(stoneEdge.x + stoneArm.x * cos - stoneArm.y * sin,
+            stoneEdge.y + stoneArm.x * sin + stoneArm.y * cos + (stoneSide - stoneEdge.y + stoneArm.x) * k, turn);
+          return true;
+        }
+        const t = seconds - topple;
+        if (t >= settle) {
+          fallStart = null;
+          fallen = true;
+          poseStone(stoneLying, stoneSide, -Math.PI / 2);
+          return false;
+        }
+        // Landed: a little hop, then it rolls on its side, rocking back and forth less and less, as it slides to a stop.
+        const rolled = -roll * Math.exp(-t / damp) * Math.sin(Math.PI * 2 * rock * t);
+        const hopping = t < hopTime ? hop * Math.sin(Math.PI * t / hopTime) : 0;
+        poseStone(stoneLanded + slide * (1 - Math.exp(-t / damp)) - rolled * stoneSide, stoneSide + hopping, -Math.PI / 2 + rolled);
+        return true;
+      }
+      if (castStart === null) return false;
+      const t = (now - castStart) / 1000, { charging, charge, out, gone, back, dim, pulse, pulses } = cast;
+      const away = charging + out, home = away + gone, lit = home + back;
+      // The rune charges up, stays lit while the stone goes and comes back, then dims, throbbing all the while
+      // (starting from full).
+      const level = t < charging ? castEase(t / charging) : 1 - castEase((t - lit) / dim);
+      const throb = 1 - pulse * (1 - Math.cos(Math.PI * 2 * pulses * t)) / 2;
+      runeMaterial.emissiveIntensity = HEARTHSTONE.glow + (charge - HEARTHSTONE.glow) * level * throb;
+      if (t < away) {
+        // Fading out where it lies.
+        fadeStone(1 - castEase((t - charging) / out));
+      } else {
+        // Unseen a moment, then fading in on its plinth.
+        poseStone(0, castRest, 0);
+        fadeStone(castEase((t - home) / back));
+      }
+      // Each group of sparks drifts up, from the shelf round where it lies while it fades out there, and from the
+      // plinth's top while it fades in, each spark fading in and out as it rises.
+      const { count, rise, rate, lead, linger } = HEARTHSTONE_SPARKS;
+      const groups = [[charging, away, stoneMiddle, 0], [home, lit, 0, plinthHeight]];
+      stoneSparks.forEach((spark, i) => {
+        const [from, to, middle, floor] = groups[i < count ? 0 : 1];
+        const shown = castEase((t - from + lead) / lead) * (1 - castEase((t - to) / linger));
+        const up = (spark.userData.rise + t * rate) % 1;
+        spark.position.set(middle + spark.userData.x, floor + up * rise, spark.userData.z);
+        spark.material.opacity = shown * Math.sin(Math.PI * up);
+      });
+      if (t < lit + Math.max(dim, linger)) return true;
+      castStart = null;
+      fallen = false;
+      runeMaterial.emissiveIntensity = HEARTHSTONE.glow;
+      for (const spark of stoneSparks) spark.material.opacity = 0;
+      return false;
+    },
+  });
+  hearthstoneSpot.traverse((child) => {
+    if (!child.isMesh) return;
+    child.userData.onClick = () => {
+      if (fallStart !== null || castStart !== null) return;
+      if (fallen) castStart = performance.now();
+      else fallStart = performance.now();
+    };
+  });
   // The mug sits in a "tipper" group whose origin is the mug's bottom centre: the tipper turns to face the way the mug
   // falls and pitches over the bottom edge on that side, while the mug inside keeps its handle where it was.
   const mug = buildMug();
@@ -4204,10 +4412,12 @@ function createDeskRoom() {
     window.clearInterval(standbyTimer);
     standbyTimer = 0;
   };
+  // On standby: off and still, not switching on or off, shorting out, failing to boot or playing the Matrix show.
+  const onStandby = () => !(screen.state.target || screen.state.value > .02 || crashStart !== null || matrixStart !== null || failing);
   parts.push({
     object: computer, state: spring(), apply() {},
     busy(now) {
-      if (screen.state.target || screen.state.value > .02 || crashStart !== null || matrixStart !== null || failing) return stopStandby(), false;
+      if (!onStandby()) return stopStandby(), false;
       if (!reducedMotion.matches && !standbyTimer) {
         standbyFrom = now;
         standbyTimer = window.setInterval(wake, 1000 / PC_LED_STANDBY.rate);
@@ -4218,6 +4428,59 @@ function createDeskRoom() {
       ledMaterial.color.lerpColors(ledOff, ledStandby, level);
       ledMaterial.emissive.copy(ledStandby).multiplyScalar(level * PC_LED_STANDBY.glow);
       return false;
+    },
+  });
+  // The power LED's hard disk bursts (see PC_HDD_LED), while the computer is on standby, not for visitors who ask for
+  // reduced motion: each flash shows green over its breathing (set just before, in the part above). The room is drawn
+  // every frame through a burst, so each flash shows.
+  const hddOn = new THREE.Color(PC_HDD_LED.colour);
+  const between = ([least, most]) => least + Math.random() * (most - least);
+  const flashHdd = () => {
+    ledMaterial.color.copy(hddOn);
+    ledMaterial.emissive.copy(hddOn).multiplyScalar(PC_HDD_LED.glow);
+  };
+  // hddBurst: when the burst started and its flashes, each [from, to] in seconds from then.
+  let hddTimer = 0, hddBurst = null, hddBursts = 0;
+  const stopHdd = () => {
+    window.clearTimeout(hddTimer);
+    hddTimer = 0;
+  };
+  // Not while the tab is hidden: it tries again a little later.
+  const seekHdd = () => {
+    hddTimer = 0;
+    if (document.hidden) {
+      hddTimer = window.setTimeout(seekHdd, 4000);
+      return;
+    }
+    const flashes = [];
+    for (let i = Math.round(between(PC_HDD_LED.blinks)), at = 0; i > 0; i--) {
+      const lit = between(PC_HDD_LED.lit);
+      flashes.push([at, at + lit]);
+      at += lit + between(PC_HDD_LED.gap);
+    }
+    hddBurst = { start: performance.now(), flashes };
+    wake();
+  };
+  parts.push({
+    object: computer, state: spring(), apply() {},
+    busy(now) {
+      if (reducedMotion.matches || !onStandby()) {
+        stopHdd();
+        hddBurst = null;
+        return false;
+      }
+      if (!hddBurst) {
+        if (!hddTimer) hddTimer = window.setTimeout(seekHdd, (hddBursts ? between(PC_HDD_LED.every) : PC_HDD_LED.first) * 1000);
+        return false;
+      }
+      const t = (now - hddBurst.start) / 1000, { flashes } = hddBurst;
+      if (t >= flashes[flashes.length - 1][1]) {
+        hddBurst = null;
+        hddBursts++;
+        return false;
+      }
+      if (flashes.some(([from, to]) => t >= from && t < to)) flashHdd();
+      return true;
     },
   });
   // The draft on the post-it (see POST_IT_DRAFT), not for visitors who ask for reduced motion. Its paper and its edge
@@ -4576,13 +4839,14 @@ function createDeskRoom() {
     return raycaster.intersectObjects(room.children, true)[0] ?? null;
   }
 
-  // The part under the pointer, if clicking there does something (once the computer is on, its monitor frame does
-  // nothing and its screen only reacts once booted).
+  // Whether clicking what is under the pointer does something: a part, or a thing with a click of its own, as the click
+  // handler below takes them (once the computer is on, its monitor frame does nothing and its screen only reacts once
+  // booted).
   function pick(event) {
     const object = pickHit(event)?.object;
     const on = screen.state.target === 1;
-    if (!object || (on && object.userData.monitor) || (on && object.name === "screen" && !screenReady())) return null;
-    return object.userData.part ?? null;
+    if (!object || (on && object.userData.monitor) || (on && object.name === "screen" && !screenReady())) return false;
+    return Boolean(object.userData.onClick || object.userData.part);
   }
 
   // The canvas lets clicks through (it overflows onto the text column), so the page listens instead and only acts
@@ -4592,7 +4856,7 @@ function createDeskRoom() {
   const pointing = (on) => document.documentElement.classList.toggle("is-pointing-room", on);
   document.addEventListener("pointermove", (event) => {
     if (!attached) return;
-    pointing(!onControl(event) && Boolean(pick(event)));
+    pointing(!onControl(event) && pick(event));
     // Once the desktop is up, its pointer follows the visitor's mouse: exactly under it over the screen, and anywhere
     // else on the page as if the browser window were that screen.
     // Over the screen the real pointer is hidden, so it seems to turn into the desktop's one.
@@ -4738,6 +5002,7 @@ function createDeskRoom() {
       steamFrame = 0;
       stopStandby();
       stopDraft();
+      stopHdd();
       pointing(false);
       document.documentElement.classList.remove("is-on-room-screen");
       canvas.remove();

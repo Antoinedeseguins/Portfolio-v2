@@ -6,6 +6,8 @@ export function attachControllerAnnotations(frame, model, camera, actions, event
   const panel = frame.querySelector(".controller-detail");
   const connector = frame.querySelector(".controller-detail-connector");
   const points = Object.fromEntries([...frame.querySelectorAll("[data-hotspot]")].map(button => [button.dataset.hotspot, button]));
+  // Phones have no room for the panel: the hint pill gives way to the selected part's name, which opens into its text.
+  const caption = frame.querySelector(".controller-caption");
   let active = null, lastOpened = null;
   function renderDetail() {
     const { title, description } = descriptions[active === "body" ? "arduino" : active || "overview"];
@@ -13,6 +15,10 @@ export function attachControllerAnnotations(frame, model, camera, actions, event
     panel.querySelector("h3").textContent = title;
     panel.querySelector(".controller-detail-copy p").textContent = description;
     panel.querySelector(".controller-detail-copy").dataset.label = active ? "Component" : "Overview";
+    caption.hidden = !active;
+    if (!active) caption.setAttribute("aria-expanded", "false");
+    caption.querySelector(".controller-caption-name").textContent = title;
+    caption.querySelector(".controller-caption-text").textContent = description;
   }
   function select(id) {
     if (id === active) return;
@@ -23,13 +29,16 @@ export function attachControllerAnnotations(frame, model, camera, actions, event
     renderDetail();
     panel.classList.remove("is-revealing");
     connector.classList.remove("is-revealing");
+    caption.classList.remove("is-revealing");
     if (id) {
       // Restart the reveal when switching directly between component points.
       void panel.offsetWidth;
       panel.classList.add("is-revealing");
       connector.classList.add("is-revealing");
+      caption.classList.add("is-revealing");
     }
   }
+  caption.addEventListener("click", () => caption.setAttribute("aria-expanded", String(caption.getAttribute("aria-expanded") !== "true")), events);
   frame.querySelector('[data-viewer-action="reset"]').addEventListener("click", () => { select(null); actions.reset(); }, events);
   for (const [id, point] of Object.entries(points)) {
     point.addEventListener("pointerenter", event => { if (event.pointerType !== "touch") actions.highlight(id); }, events);

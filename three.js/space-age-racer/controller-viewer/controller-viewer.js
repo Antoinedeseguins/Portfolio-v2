@@ -3,7 +3,7 @@ import { createController } from "./controller-model.js?v=15";
 import { createControllerStudio } from "./controller-studio.js";
 import { createControllerSignal } from "./controller-signal.js?v=2";
 import { createControllerDemo } from "./controller-demo.js?v=3";
-import { attachControllerAnnotations } from "./controller-annotations.js?v=23";
+import { attachControllerAnnotations } from "./controller-annotations.js?v=27";
 
 export async function enableController(frame) {
   if (!frame.isConnected || frame.closest(".page-outgoing, .page-drag-preview")) return;
@@ -322,7 +322,8 @@ export async function enableController(frame) {
     const rect = viewer.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
     renderer.setSize(rect.width, rect.height, false);
-    distanceScale = rect.width < 600 ? 1.15 : 1;
+    // Further back only where the text panel takes part of a small frame; phones have no panel, so the view is the poster's.
+    distanceScale = rect.width < 600 && frame.querySelector(".controller-detail").offsetWidth ? 1.15 : 1;
     camera.aspect = rect.width / rect.height;
     camera.clearViewOffset();
     camera.updateProjectionMatrix(); draw();

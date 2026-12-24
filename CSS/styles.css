@@ -21,31 +21,45 @@
 @property --vw { syntax: "<length>"; inherits: true; initial-value: 0px; }
 @property --vh { syntax: "<length>"; inherits: true; initial-value: 0px; }
 @property --fit { syntax: "<length>"; inherits: true; initial-value: 1px; }
-:root { --u: 1px; --vw: 1vw; --vh: 1vh; }
+@property --t { syntax: "<length>"; inherits: true; initial-value: 1px; }
+:root { --u: 1px; --vw: 1vw; --vh: 1vh; --t: 1px; }
 /* --fit is the window's size against the reference: the smaller of the width and height ratios, as a length.
    --u only follows it three quarters of the way, so browser zoom, in and out, still changes the size of things
    (CSS can't tell a zoomed-out window from a bigger screen, so very large screens get a slightly smaller block). It is
-   set in rem so a reader's larger default text size carries through, and it stays between 0.8 and 4 reference pixels. */
-@media (min-width: 1181px) {
+   set in rem so a reader's larger default text size carries through, and it stays between 0.8 and 4 reference pixels.
+   Only on the desktop layout: windows over 1180px wide, except touch screens up to 1440px (tablets, an iPad Pro on its
+   side included), which keep the tablet and phone layout in plain pixels (see "Tablets and phones" below).
+   --t is the unit of the small texts (top line, the home's pitch and buttons, a project's studios, card, section titles
+   and paragraphs): --u, but never under .9 reference pixel, so on laptops, where --u goes down to .8, they stay
+   readable (11.5px paragraphs on a 1366 screen rather than 10.3). The pitch column widens to match (see .project-layout)
+   and the media gives up that width. Titles, the name and the layout keep --u. */
+@media (min-width: 1181px) and (hover: hover), (min-width: 1441px) {
   :root {
     --fit: min(100vw / 1920, 100vh / 927);
     --u: clamp(.05rem, calc(.015625rem + .75 * var(--fit)), .25rem);
     --vw: calc(19.2 * var(--u));
     --vh: calc(9.27 * var(--u));
+    --t: max(var(--u), .05625rem);
   }
 }
 
 
 * { box-sizing: border-box; }
-html { min-width: 320px; background: var(--paper); overflow-x: hidden; }
+/* Phones keep the text at its set size when turned on their side, and don't flash a grey box on tapped links. */
+html { min-width: 320px; background: var(--paper); overflow-x: hidden; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
 body {
   min-width: 320px;
   min-height: 100vh;
   margin: 0;
   color: var(--ink);
+  /* It clips what spills past it without becoming a scroll box of its own, as hidden made it: a page dragged in
+     taller than the current one gave it a scrollbar, which narrowed both pages (with scrollbars that take room),
+     and nothing inside could stick. It never hides anything on screen: it is at least as tall as the document.
+     Browsers without clip keep hidden. */
   overflow-x: hidden;
+  overflow: clip;
   background-color: var(--paper);
-  background-image: url("../Assets/identity/background.png");
+  background-image: url("../Assets/identity/background.webp");
   background-position: center;
   background-size: cover;
   background-repeat: no-repeat;
@@ -72,12 +86,18 @@ button:focus-visible, a:focus-visible { outline: calc(3 * var(--u)) solid var(--
   inherits: true;
   initial-value: 0%;
 }
-.wordmark { --wordmark-hover: 0%; color: color-mix(in srgb, var(--ink), var(--accent) var(--wordmark-hover)); font-size: clamp(10 * var(--u), .65 * var(--vw), 13 * var(--u)); font-weight: 600; letter-spacing: .14em; text-decoration: none; text-transform: uppercase; transition: --wordmark-hover 160ms ease; }
-.wordmark:hover { --wordmark-hover: 100%; }
+.wordmark { --wordmark-hover: 0%; color: color-mix(in srgb, var(--ink), var(--accent) var(--wordmark-hover)); font-size: calc(12.48 * var(--t)); font-weight: 600; letter-spacing: .14em; text-decoration: none; text-transform: uppercase; transition: --wordmark-hover 160ms ease; }
 .wordmark span { color: color-mix(in srgb, var(--muted), var(--accent) var(--wordmark-hover)); font-weight: 400; }
 .topline-actions { display: flex; align-items: center; gap: calc(12 * var(--u)); }
-.resume-link { --wordmark-hover: 0%; display: inline-flex; align-items: center; gap: calc(8 * var(--u)); color: color-mix(in srgb, var(--ink), var(--accent) var(--wordmark-hover)); font-size: clamp(9 * var(--u), .55 * var(--vw), 11 * var(--u)); font-weight: 400; letter-spacing: .14em; text-decoration: none; text-transform: uppercase; transition: --wordmark-hover 160ms ease; }
-.resume-link:hover { --wordmark-hover: 100%; }
+.resume-link { --wordmark-hover: 0%; display: inline-flex; align-items: center; gap: calc(8 * var(--u)); color: color-mix(in srgb, var(--ink), var(--accent) var(--wordmark-hover)); font-size: calc(10.56 * var(--t)); font-weight: 400; letter-spacing: .14em; text-decoration: none; text-transform: uppercase; transition: --wordmark-hover 160ms ease; }
+/* On a touch screen the hover stays on after a tap: there the links only turn blue while pressed, and each one answers
+   over a slightly larger area (32px tall) than its small letters. */
+@media (hover: hover) { .wordmark:hover, .resume-link:hover { --wordmark-hover: 100%; } }
+@media (hover: none) {
+  .wordmark:active, .resume-link:active { --wordmark-hover: 100%; }
+  .wordmark, .resume-link { position: relative; }
+  .wordmark::after, .resume-link::after { position: absolute; z-index: 1; top: 50%; right: -6px; left: -6px; height: 32px; translate: 0 -50%; content: ""; }
+}
 .resume-link[aria-disabled="true"], .resume-link[aria-disabled="true"]:hover { --wordmark-hover: 0%; transition: none; }
 .resume-link[aria-disabled="true"], .resume-link[aria-disabled="true"] * { -webkit-user-select: none; user-select: none; }
 .resume-prefix { color: color-mix(in srgb, var(--muted), var(--accent) var(--wordmark-hover)); }
@@ -108,16 +128,20 @@ button:focus-visible, a:focus-visible { outline: calc(3 * var(--u)) solid var(--
 .project-view.is-pointer-dragging { cursor: grabbing; user-select: none; }
 .project-view.is-pointer-dragging * { user-select: none; }
 .page-returning { transition: translate 180ms cubic-bezier(.2, .7, .25, 1); }
-.project-view > .page-drag-preview { position: absolute; top: 50%; right: 0; left: 0; width: 100%; transform: translateY(-50%); pointer-events: none; }
+/* The next page, dragged in beside the current one, sits where it will come to rest once dropped (updatePageDragPreview). */
+.project-view > .page-drag-preview { position: absolute; top: var(--page-preview-top, 0px); right: 0; left: 0; width: 100%; pointer-events: none; }
 .page-arrows { position: fixed; z-index: 4; top: 50%; right: 0; left: 0; display: flex; justify-content: space-between; padding: 0 clamp(12 * var(--u), 2.2 * var(--vw), 32 * var(--u)); transform: translateY(-50%); pointer-events: none; }
 .page-arrows[hidden] { display: none; }
 .page-arrow { user-select: none; display: grid; width: calc(38 * var(--u)); height: calc(52 * var(--u)); place-items: center; padding: 0; border: 0; border-radius: calc(2 * var(--u)); color: var(--muted); background: transparent; cursor: pointer; font-family: "Raleway", sans-serif; font-size: calc(42 * var(--u)); font-weight: 400; line-height: 1; opacity: .72; pointer-events: auto; transition: color 180ms ease, opacity 180ms ease, transform 180ms ease; }
 .page-arrow-previous:hover:not(:disabled) { transform: translateX(calc(-3 * var(--u))); color: var(--accent); opacity: 1; }
 .page-arrow-next:hover:not(:disabled) { transform: translateX(calc(3 * var(--u))); color: var(--accent); opacity: 1; }
 .page-arrow:disabled { cursor: default; opacity: .22; }
+/* Media and pitch side by side. The pitch column is never narrower than on the reference screen in text units (580 --t,
+   at most half the page), so where the small texts are held up (--t over --u, laptops) its lines still break as they
+   do there and the page still fits on one screen: the media gives up that width. Elsewhere it changes nothing. */
 .project-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1.2fr) minmax(calc(290 * var(--u)), .8fr);
+  grid-template-columns: minmax(0, 1.2fr) minmax(min(580 * var(--t), 50%), .8fr);
   align-items: start;
   gap: clamp(34 * var(--u), 5.2 * var(--vw), 86 * var(--u));
   padding: calc(40 * var(--u)) 0 calc(48 * var(--u));
@@ -335,7 +359,7 @@ img.hero-image { object-fit: cover; }
 .necro-word > span { display: inline-block; }
 .necro-gallery-stage { position: fixed; inset: 0 auto auto 0; z-index: 4; pointer-events: none; }
 .necro-aiming, .necro-aiming * { cursor: none !important; }
-.sigmar-title-row { position: relative; width: fit-content; max-width: 100%; padding-right: calc(52 * var(--u)); }
+.sigmar-title-row { --title-aside: calc(52 * var(--u)); position: relative; width: fit-content; max-width: 100%; padding-right: var(--title-aside); }
 .sigmar-hammer { position: absolute; right: 0; top: calc(50% - 4 * var(--u)); transform: translateY(-50%); width: calc(42 * var(--u)); height: calc(42 * var(--u)); pointer-events: none; }
 .sigmar-hammer img { display: block; width: 100%; height: 100%; object-fit: contain; rotate: -13deg; user-select: none; filter: drop-shadow(calc(2 * var(--u)) calc(3 * var(--u)) calc(2 * var(--u)) #23374c30); }
 @media (max-width: 600px) {
@@ -490,7 +514,7 @@ img.hero-image { object-fit: cover; }
 .controller-view-actions button { display: grid; place-items: center; width: var(--controller-toolbar-height); height: var(--controller-toolbar-height); box-sizing: border-box; padding: 0; border: 1px solid #ffffff80; border-radius: calc(10 * var(--u)); background: #ffffffe0; color: #526470; }
 .controller-view-actions button svg { display: block; width: calc(20 * var(--u)); height: calc(20 * var(--u)); }
 .controller-unavailable .controller-overlay { display: none; }
-.controller-frame :is(.controller-detail, .controller-gesture, .controller-view-actions button) { box-sizing: border-box; border: 1px solid #ffffff80; border-radius: calc(10 * var(--u)); background: #ffffffe0; color: #526470; backdrop-filter: blur(calc(16 * var(--u))); box-shadow: 0 calc(8 * var(--u)) calc(28 * var(--u)) #3346520a; }
+.controller-frame :is(.controller-detail, .controller-gesture, .controller-caption, .controller-view-actions button) { box-sizing: border-box; border: 1px solid #ffffff80; border-radius: calc(10 * var(--u)); background: #ffffffe0; color: #526470; backdrop-filter: blur(calc(16 * var(--u))); box-shadow: 0 calc(8 * var(--u)) calc(28 * var(--u)) #3346520a; }
 .controller-frame .controller-view-actions button { transition: background 160ms ease, box-shadow 160ms ease, opacity 160ms ease; }
 .controller-frame .controller-view-actions button:hover { background: #ffffff; box-shadow: 0 calc(4 * var(--u)) calc(16 * var(--u)) #33465214; }.controller-frame .controller-view-actions button:focus-visible { outline: calc(2 * var(--u)) solid #526470; outline-offset: calc(3 * var(--u)); }
 .controller-frame .controller-hotspot:focus-visible { outline: none; }
@@ -499,21 +523,46 @@ img.hero-image { object-fit: cover; }
 .controller-thumb { position: relative; }
 .controller-thumb-icon { position: absolute; inset: 0; display: grid; place-items: center; color: #fff; pointer-events: none; }
 .controller-thumb-icon svg { box-sizing: content-box; padding: calc(7 * var(--u)); border: 1px solid rgba(255, 255, 255, .65); border-radius: 50%; background: rgba(0, 0, 0, .6); }
-@media (max-width: 600px) {
-  .controller-frame { --controller-toolbar-height: 40px; aspect-ratio: 1 / 1; }
-  .controller-detail { top: 16px; right: 15px; width: 38%; padding: 12px; }
-  .controller-detail h3 { margin: 0 0 5px; font-size: 13px; }
-  .controller-detail p { font-size: 10px; line-height: 1.5; }
-  .controller-hotspot { width: 40px; height: 40px; }
-  .controller-view-actions { bottom: 14px; }
-  .controller-gesture { left: 12px; top: 16px; max-width: calc(62% - 27px); padding: 5px 9px; }
-  .controller-gesture-item { gap: 6px; }
-  .controller-gesture-item + .controller-gesture-item { margin-left: 10px; padding-left: 10px; }
-  .controller-gesture-item > svg { flex-basis: 18px; width: 18px; height: 24px; }
-  .controller-gesture-item > span { font-size: 9px; }
-  .controller-gesture-item strong { font-size: 10px; }
-  .controller-viewer[data-cover-open="true"] .controller-gesture { flex-direction: column; align-items: flex-start; gap: 8px; max-width: 42%; }
-  .controller-viewer[data-cover-open="true"] .controller-gesture-item + .controller-gesture-item { margin-left: 0; padding: 8px 0 0; border-left: 0; border-top: 1px solid #52647026; }
+/* Phones: the frame keeps the size of the other media, too small for the panel, so the controller has it to itself:
+   the hint in two words and the reset button in the corners (its touch area is bigger than it looks). */
+@media (max-width: 600px), (max-width: 1180px) and (max-height: 540px) and (orientation: landscape) {
+  .controller-frame { --controller-toolbar-height: 30px; }
+  .controller-detail, .controller-detail-connector { display: none; }
+  .controller-hotspot { width: 32px; height: 32px; }
+  .controller-gesture { top: 8px; left: 8px; max-width: none; padding: 0 9px; }
+  .controller-gesture-item > svg, .controller-gesture-item > span > span { display: none; }
+  .controller-gesture-item + .controller-gesture-item { margin-left: 8px; padding-left: 8px; }
+  .controller-gesture-item strong { font-size: 10px; white-space: nowrap; }
+  .controller-view-actions { right: 8px; bottom: 8px; }
+  .controller-view-actions button { position: relative; }
+  .controller-view-actions button::after { position: absolute; inset: -6px; content: ""; }
+  .controller-view-actions button svg { width: 16px; height: 16px; }
+}
+/* Phones: the selected part's name takes the hint pill's place; tapping it opens it into a card with the part's text
+   (above the controller), tapping again closes it. Reset brings the hint back. The left arrow, partly under the open
+   card on upright phones, steps aside while it is open. */
+.controller-caption { display: none; }
+@media (max-width: 600px), (max-width: 1180px) and (max-height: 540px) and (orientation: landscape) {
+  .controller-caption:not([hidden]) { position: absolute; z-index: 2; top: 8px; left: 8px; display: block; max-width: calc(100% - 16px); padding: 0; font: inherit; text-align: left; }
+  .controller-caption:not([hidden]) + .controller-gesture { display: none; }
+  .controller-caption-head { display: flex; align-items: center; gap: 8px; height: 28px; padding: 0 9px 0 10px; color: #40535f; font-size: 10px; font-weight: 500; white-space: nowrap; }
+  .controller-caption-icon { flex: none; width: 9px; height: 9px; fill: none; stroke: #7b8b96; stroke-width: 1.4; stroke-linecap: round; transition: rotate 200ms ease; }
+  .controller-caption-text { display: none; }
+  .controller-caption[aria-expanded="true"] { width: min(260px, 100% - 16px); }
+  .controller-caption[aria-expanded="true"] .controller-caption-icon { rotate: 45deg; }
+  .controller-caption[aria-expanded="true"] .controller-caption-text { display: block; padding: 0 12px 11px 10px; color: #5f707b; font-size: 11.5px; line-height: 1.55; text-wrap: pretty; animation: controller-detail-reveal 200ms ease-out both; }
+  .controller-caption.is-revealing { animation: controller-detail-reveal 220ms 110ms ease-out both; }
+  .controller-frame:has(.controller-caption[aria-expanded="true"]:not([hidden])) .hero-arrow[data-media-direction="-1"] { opacity: 0; pointer-events: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .controller-caption.is-revealing, .controller-caption[aria-expanded="true"] .controller-caption-text { animation: none; }
+  .controller-caption-icon { transition: none; }
+}
+/* The smallest phones, upright or on their side: no room for the whole hint. */
+@media (max-width: 340px), (max-width: 600px) and (max-height: 540px) and (orientation: landscape) {
+  .controller-gesture-item:first-child { display: none; }
+  .controller-gesture-item + .controller-gesture-item { margin-left: 0; padding-left: 0; border-left: 0; }
+  .controller-hotspot { width: 26px; height: 26px; }
 }
 @media (hover: none) {
   .hero-arrow { opacity: 1; pointer-events: auto; }
@@ -569,12 +618,12 @@ img.hero-image { object-fit: cover; }
 .project-subtitle + .project-description { margin-top: calc(14.4 * var(--u)); }
 .project-paragraph { margin-top: calc(25.2 * var(--u)); }
 .project-copy > .project-subtitle { margin-top: calc(8 * var(--u)); font-weight: 700; }
-.project-paragraph > .project-subtitle { color: #444849; font-size: calc(12 * var(--u)); font-style: normal; font-weight: 600; letter-spacing: .12em; }
+.project-paragraph > .project-subtitle { color: #444849; font-size: calc(12 * var(--t)); font-style: normal; font-weight: 600; letter-spacing: .12em; }
 .section-dot { display: inline-block; width: calc(8 * var(--u)); height: calc(8 * var(--u)); margin-right: calc(9 * var(--u)); border: 1px solid #a4b6c8; border-radius: 50%; background: radial-gradient(circle at 30% 25%, #eef4fa 0%, #d5e0ea 28%, #c5d3e0 55%, #adbed0 100%); box-shadow: 0 1px calc(2 * var(--u)) #26384a26, inset 0 -1px 1px #667e9633; vertical-align: 1px; }
 .project-description { white-space: pre-line; }
 .project-description { max-width: 52ch; margin: calc(25.2 * var(--u)) 0 0; color: var(--body-copy); font-size: calc(13.5 * var(--u)); line-height: 1.8; }
 .project-copy > .project-description,
-.project-copy > .project-paragraph > .project-description { max-width: none; font-size: calc(var(--pitch-font-size, calc(13.5 * var(--u))) * .95); }
+.project-copy > .project-paragraph > .project-description { max-width: none; font-size: calc(var(--pitch-font-size, calc(13.5 * var(--t))) * .95); }
 /* The browser avoids leaving a lone word on a paragraph's last line (Chrome, Edge, Safari; Firefox ignores it). */
 .project-copy > .project-paragraph > .project-description { text-wrap: pretty; }
 .project-description .project-text-bold { font-weight: 800; }
@@ -603,13 +652,14 @@ img.hero-image { object-fit: cover; }
 .project-paragraph > .project-description { width: calc(100% - 17 * var(--u)); margin-top: calc(6 * var(--u)); margin-left: calc(17 * var(--u)); text-align: left; }
 .project-copy > .project-meta { margin-top: calc(14.4 * var(--u)); }
 /* Same header language as the home page: small-caps context. */
-.project-copy > .project-subtitle { margin-top: calc(16 * var(--u)); color: #748396; font-size: calc(14 * var(--u)); font-style: normal; font-weight: 600; letter-spacing: .22em; text-transform: uppercase; }
+.project-copy > .project-subtitle { margin-top: calc(16 * var(--u)); color: #748396; font-size: calc(14 * var(--t)); font-style: normal; font-weight: 600; letter-spacing: .22em; text-transform: uppercase; }
 /* Section markers: small white circles outlined --ring-width thick in a gradient from --ring-top to --ring-bottom (the
    gradient fills the circle, a soft-edged white disc covers the inside: a real border can't be 1.5px, it's drawn 1px).
    By default a plain grey a few shades darker than the identity card's border; a project can set its own two colours.
-   The size is a whole number of pixels: a fractional one is rounded differently across and down depending on where the
-   circle falls, which made some of them ovals. */
-.project-layout .project-paragraph > .project-subtitle .section-dot { --ring-top: #a3aeb8; --ring-bottom: #a3aeb8; --ring-width: 1.5px; --ring-size: round(calc(8 * var(--u)), 1px); flex-basis: var(--ring-size); width: var(--ring-size); height: var(--ring-size); border: 0; background: radial-gradient(circle closest-side, #fff calc(100% - var(--ring-width) - .25px), #fff0 calc(100% - var(--ring-width) + .25px)), linear-gradient(var(--ring-top), var(--ring-bottom)); box-shadow: none; }
+   The size is a whole number of the screen's own pixels (--device-pixel, set in main.js: with the browser zoomed they
+   aren't CSS pixels): a fractional one is rounded differently across and down depending on where the
+   circle falls, which made some of them ovals, or thinner than the others. The .002px makes up for the rounding down. */
+.project-layout .project-paragraph > .project-subtitle .section-dot { --ring-top: #a3aeb8; --ring-bottom: #a3aeb8; --ring-width: 1.5px; --ring-size: calc(round(8 * var(--u), var(--device-pixel, 1px)) + .002px); flex-basis: var(--ring-size); width: var(--ring-size); height: var(--ring-size); border: 0; background: radial-gradient(circle closest-side, #fff calc(100% - var(--ring-width) - .25px), #fff0 calc(100% - var(--ring-width) + .25px)), linear-gradient(var(--ring-top), var(--ring-bottom)); box-shadow: none; }
 /* Aeon Must Die!: a flame, orange at the top to red at the bottom, like its fist's fire. */
 .project-layout[data-project-id="aeon"] .project-paragraph > .project-subtitle .section-dot { --ring-top: #f9a03f; --ring-bottom: #d42a2a; }
 /* Age of Sigmar: Storm Ground: the deep teal green of its logo's plate, lighter at the top. */
@@ -643,8 +693,10 @@ img.hero-image { object-fit: cover; }
 /* Label and value lines are a whole number of reference pixels tall, so the value sits on the same sub-pixel phase as its
    label: with the font's own line height (11.5 for the label) the value fell half a pixel off and its text jumped while
    the page slid. */
-.project-facts dt { color: #8a959c; font-size: calc(9.5 * var(--u)); font-weight: 600; line-height: calc(12 * var(--u)); letter-spacing: .14em; text-transform: uppercase; }
-.project-facts dd { margin: calc(4 * var(--u)) 0 0; color: #2f3a40; font-size: calc(13.5 * var(--u)); font-weight: 600; line-height: calc(17 * var(--u)); }
+.project-facts dt { color: #8a959c; font-size: calc(9.5 * var(--t)); font-weight: 600; line-height: calc(12 * var(--t)); letter-spacing: .14em; text-transform: uppercase; }
+/* A fact's shorter wording (content.json "factsShort") only shows on phones. */
+.project-facts .fact-short { display: none; }
+.project-facts dd { margin: calc(4 * var(--u)) 0 0; color: #2f3a40; font-size: calc(13.5 * var(--t)); font-weight: 600; line-height: calc(17 * var(--t)); }
 /* Home: a slanted photo panel on the left, identity and pitch on the right. */
 .about-layout { position: relative; display: grid; grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr); align-items: center; gap: clamp(28 * var(--u), 3.5 * var(--vw), 64 * var(--u)); min-height: calc(100dvh - 70 * var(--u) - var(--dock-height) - 54 * var(--u)); padding: calc(40 * var(--u)) 0; }
 .about-photo { --slant: 0deg; position: relative; justify-self: center; width: min(100%, 500 * var(--u)); height: clamp(340 * var(--u), 60 * var(--vh), 640 * var(--u)); margin: 0; }
@@ -665,16 +717,16 @@ img.hero-image { object-fit: cover; }
 .about-room.has-room .about-room-poster { visibility: hidden; }
 .is-pointing-room, .is-pointing-room * { cursor: pointer; }
 .is-on-room-screen, .is-on-room-screen * { cursor: none; }
-@media (max-width: 1180px) { .about-room { display: none; } }
+@media (max-width: 1180px), (hover: none) and (max-width: 1440px) { .about-room { display: none; } }
 /* Wide screens: three equal columns, photo | pitch | room. */
-@media (min-width: 1181px) {
+@media (min-width: 1181px) and (hover: hover), (min-width: 1441px) {
   .about-layout { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .about-layout > .about-photo { grid-column: 1; grid-row: 1; width: min(108%, 540 * var(--u)); height: auto; aspect-ratio: 25 / 24; }
   .about-layout > .about-copy-wrap { grid-column: 2; grid-row: 1; justify-self: center; max-width: calc(500 * var(--u)); text-align: center; }
   .about-layout .about-copy-wrap .about-title { font-size: clamp(30 * var(--u), 2.95 * var(--vw), 50 * var(--u)); white-space: nowrap; }
   .about-layout .about-hello { font-size: clamp(26 * var(--u), 2 * var(--vw), 34 * var(--u)); }
-  .about-layout .about-roles { font-size: clamp(14 * var(--u), 1.04 * var(--vw), 16.5 * var(--u)); }
-  .about-layout .about-tagline { margin-inline: auto; font-size: clamp(15 * var(--u), 1.09 * var(--vw), 17 * var(--u)); }
+  .about-layout .about-roles { font-size: calc(16.5 * var(--t)); }
+  .about-layout .about-tagline { margin-inline: auto; font-size: calc(17 * var(--t)); }
   .about-layout .about-rule { margin-inline: auto; }
   .about-layout .about-actions, .about-layout .about-contacts { justify-content: center; }
   .about-layout > .about-room { grid-column: 3; grid-row: 1; width: 110%; height: clamp(324 * var(--u), 56 * var(--vh), 584 * var(--u)); transform: translate(-1%, -6%); }
@@ -686,15 +738,15 @@ img.hero-image { object-fit: cover; }
 .about-rule { width: calc(48 * var(--u)); height: calc(2 * var(--u)); margin: calc(25 * var(--u)) 0 0; background: #3269aa; }
 .about-tagline { max-width: 34ch; margin: calc(24 * var(--u)) 0 0; color: #1f2a33; font-size: clamp(15 * var(--u), 1.08 * var(--vw), 17 * var(--u)); font-weight: 400; line-height: 1.35; letter-spacing: -.025em; }
 .about-tagline-accent { color: #3269aa; font-weight: 600; }
-.about-bio { max-width: 52ch; margin: calc(14 * var(--u)) 0 0; color: var(--body-copy); font-size: calc(13.5 * var(--u)); line-height: 1.8; }
+.about-bio { max-width: 52ch; margin: calc(14 * var(--u)) 0 0; color: var(--body-copy); font-size: calc(13.5 * var(--t)); line-height: 1.8; }
 .about-actions { display: flex; flex-wrap: wrap; align-items: center; gap: calc(20 * var(--u)) calc(10 * var(--u)); margin-top: calc(25 * var(--u)); }
 /* Solid blue-slate button with small caps; on hover it deepens and the label turns light blue. */
-.about-discover, .about-contacts a { display: inline-flex; align-items: center; justify-content: center; min-height: calc(35 * var(--u)); padding: 0 calc(18 * var(--u)); border-radius: calc(6 * var(--u)); font-size: calc(10 * var(--u)); font-weight: 600; letter-spacing: .16em; text-transform: uppercase; }
+.about-discover, .about-contacts a { display: inline-flex; align-items: center; justify-content: center; min-height: calc(35 * var(--u)); padding: 0 calc(18 * var(--u)); border-radius: calc(6 * var(--u)); font-size: calc(10 * var(--t)); font-weight: 600; letter-spacing: .16em; text-transform: uppercase; }
 .about-discover { border: 0; background: #4a86c8; color: #fff; box-shadow: 0 calc(6 * var(--u)) calc(16 * var(--u)) calc(-10 * var(--u)) #4a86c880; cursor: pointer; transition: background 180ms ease; }
 .about-discover:hover, .about-discover:focus-visible { background: #1f4f86; }
 .about-contacts { display: flex; flex-wrap: wrap; gap: calc(10 * var(--u)); }
 .about-contacts a { gap: calc(8 * var(--u)); border: 1px solid #cbd3d9; background: transparent; color: #3f505d; text-decoration: none; box-shadow: none; transition: background 180ms ease, color 180ms ease, border-color 180ms ease; }
-.about-contacts > * { color: var(--ink); font-size: calc(10 * var(--u)); letter-spacing: .16em; text-decoration: none; text-transform: uppercase; }
+.about-contacts > * { color: var(--ink); font-size: calc(10 * var(--t)); letter-spacing: .16em; text-decoration: none; text-transform: uppercase; }
 .about-contacts a:hover { border-color: #3269aa; background: #eaf1f8; color: #24588f; }
 .about-contacts .is-pending { opacity: .4; cursor: default; }
 
@@ -745,7 +797,7 @@ img.hero-image { object-fit: cover; }
 @keyframes page-exit-to-left { from { translate: var(--drag-offset, 0px) 0; } to { translate: -100vw 0; } }
 @keyframes page-exit-to-right { from { translate: var(--drag-offset, 0px) 0; } to { translate: 100vw 0; } }
 
-@media (min-width: 901px) {
+@media (min-width: 1181px) and (hover: hover), (min-width: 1441px) {
   /* The footer separator sits 25px below the top of the dock. */
   :root { --page-bottom-space: calc(-25 * var(--u)); }
   .portfolio { padding-bottom: calc(var(--dock-height) + var(--page-bottom-space)); }
@@ -758,70 +810,283 @@ img.hero-image { object-fit: cover; }
   }
 }
 
-/* Short tablets in landscape get tighter copy. Desktops don't need it: --u already shrinks them with the screen. */
-@media (min-width: 901px) and (max-width: 1180px) and (max-height: 760px) {
-  .project-copy { --pitch-font-size: 12.6px; }
-  .project-title, .about-title { --title-size: clamp(30px, 3vw, 42px); }
-  .project-description { margin-top: 14.4px; font-size: 12.6px; line-height: 1.6; }
-  .project-meta { margin-top: 14.4px; }
-  .copy-rule { margin-top: 18px; }
-}
-
 /* Desktop: the reference layout's wider pitch column and slightly larger tags. */
-@media (min-width: 1181px) {
-  .project-copy { max-width: calc(680 * var(--u)); }
+@media (min-width: 1181px) and (hover: hover), (min-width: 1441px) {
+  .project-copy { max-width: calc(680 * var(--t)); }
   .project-meta span { font-size: calc(9.9 * var(--u)); }
 }
+/* A title too long for the pitch column (Age of Sigmar: Storm Ground on small laptops) shrinks just enough to stay on
+   one line, as in one column (--title-em: its width in em, measured in main.js), down to four fifths of its size; past
+   that it wraps. --title-aside is the room an icon beside it keeps in its row. The line keeps its full-size height, so
+   nothing below it moves. The copy's width comes from its grid column, never from its contents, so it can be the
+   container the title is measured against (the mini-games' fixed layers are drawn in the body, outside it). */
+@supports (width: 1cqi) {
+  @media (min-width: 1181px) and (hover: hover), (min-width: 1441px) {
+    .project-copy { container-type: inline-size; }
+    .project-title { font-size: max(var(--title-size) * .4, min(var(--title-size) * .5, (100cqi - var(--title-aside, 0px) - 2px) / var(--title-em, .01))); line-height: calc(var(--title-size) * .51); }
+  }
+}
 
-/* Small laptops: a little more air on the left and right edges (real screen width, as their margins are). */
-@media (min-width: 1181px) and (max-width: 1400px) {
+/* Small laptops: a little more air on the left and right edges (real screen width, as their margins are). The dock's
+   line stops where the top line does: the page's margin, less the .8 design vw the top line reaches past it. */
+@media (min-width: 1181px) and (max-width: 1400px) and (hover: hover) {
   .portfolio { padding-inline: 7.3vw; }
-  .project-dock { padding-inline: 6.5vw; }
+  .project-dock { padding-inline: calc(7.3vw - .8 * var(--vw)); }
 }
 
-@media (max-width: 900px) {
-  :root { --dock-height: 98px; }
-  .portfolio { padding: 0 24px calc(var(--dock-height) + 38px + env(safe-area-inset-bottom)); }
+/* Tablets and phones: windows up to 1180px wide, and touch screens up to 1440px (an iPad Pro on its side; a computer's
+   window that wide stays on the desktop layout, held by a mouse). Sizes are plain pixels (--u is 1px), in one column:
+   on wider screens (901px and up) it is centred at a reading width, and on phones on their side at the width of a picture
+   as tall as the screen. Pages there are taller than the screen and scroll under the dock, which becomes a frosted bar
+   (phones on their side: it hides on the way down). --gutter is the space left and right of the page, kept clear of a
+   notch or the screen's rounded corners (env(safe-area-inset-*): the page covers the whole screen, see viewport-fit=cover in
+   index.html). */
+
+/* Phones ignore a fixed background: iOS stretches it over the whole length of the page instead. It is drawn on a fixed
+   layer the size of the screen, at its tallest (lvh), so it stays still as the browser's bars come and go. */
+@media (max-width: 1180px), (hover: none) {
+  body { background: transparent; }
+  body::before { position: fixed; z-index: -1; top: 0; left: 0; width: 100%; height: 100vh; height: 100lvh; background: url("../Assets/identity/background.webp") center / cover no-repeat; content: ""; pointer-events: none; }
+}
+
+@media (max-width: 1180px), (hover: none) and (max-width: 1440px) {
+  .portfolio { padding-right: max(var(--gutter), env(safe-area-inset-right)); padding-left: max(var(--gutter), env(safe-area-inset-left)); }
+  /* The dock as a frosted bar: the page shows through it, blurred, under a hairline that stops at the same edges as the
+     top line's; the logos sit in its middle. */
+  .project-dock { min-height: calc(var(--dock-height) + env(safe-area-inset-bottom)); padding: 0 max(var(--gutter), env(safe-area-inset-right)) env(safe-area-inset-bottom) max(var(--gutter), env(safe-area-inset-left)); -webkit-backdrop-filter: saturate(1.6) blur(18px); backdrop-filter: saturate(1.6) blur(18px); }
+  /* Its tint is the page's own background, not a plain colour, which showed as a pale band where the background is greyer:
+     the same picture in a box the size of the fixed layer above, laid exactly over it (the dock sits at the bottom of the
+     visible screen, the layer runs to the bottom of the tallest one). */
+  .project-dock::before { position: absolute; z-index: -1; right: 0; bottom: 0; bottom: calc(100dvh - 100lvh); left: 0; height: 100vh; height: 100lvh; background: url("../Assets/identity/background.webp") center / cover no-repeat; opacity: .74; content: ""; pointer-events: none; }
+  .dock-inner { min-height: var(--dock-height); padding-top: 0; }
+  .dock-inner::before { top: 0; }
+  .dock-inner > .about-link, .dock-inner > .project-rail { top: 0; }
+  /* When the logos don't all fit, the rail fades out at both ends: there is more to scroll to. */
+  .project-rail:not(.is-static) { -webkit-mask-image: linear-gradient(90deg, transparent, #000 18px, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(90deg, transparent, #000 18px, #000 calc(100% - 28px), transparent); }
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  @media (max-width: 1180px), (hover: none) and (max-width: 1440px) { .project-dock::before { opacity: .96; } }
+}
+
+/* One column. */
+@media (max-width: 1180px), (hover: none) and (max-width: 1440px) {
+  /* The home is shorter than the screen and the projects taller: with scrollbars that take room, the page narrowed
+     or widened as the scrollbar came and went between them. Its room is kept either way (nothing on phones, whose
+     scrollbars float over the page). */
+  html { scrollbar-gutter: stable; }
+  .portfolio { padding-bottom: calc(var(--dock-height) + env(safe-area-inset-bottom)); }
   .topline { left: auto; width: 100%; height: 58px; transform: none; }
+  /* The top line grows a little from phones to tablets: 10/9px up to 430px, 11.5/10px from 820px. It follows the
+     screen's short side, so a phone on its side keeps its sizes. */
+  .wordmark { font-size: clamp(10px, .385vmin + 8.35px, 11.5px); }
+  .resume-link { font-size: clamp(9px, .256vmin + 7.9px, 10px); }
   .project-view { left: auto; width: 100%; min-height: auto; transform: none; }
-  .page-arrows { display: none; }
-  .project-layout, .about-layout { grid-template-columns: minmax(0, 1fr); gap: 27px; padding: 27px 0 38px; }
-  .project-copy { max-width: 720px; }
-  .project-title, .about-title { --title-size: clamp(34px, 7vw, 54px); }
-  .project-description { margin-top: 19.8px; }
-  .project-dock { min-height: calc(var(--dock-height) + env(safe-area-inset-bottom)); padding: 14px 24px max(2px, env(safe-area-inset-bottom)); }
-  .dock-inner { gap: 11px; min-height: 82px; padding-top: 7px; }
-  .dock-inner::before { top: 7px; }
-  .dock-inner > .about-link { flex-basis: 46px; grid-template-rows: auto; gap: 0; padding: 3px 2px; }
-  .project-rail { gap: 20px; overflow-x: auto; scroll-behavior: auto; }
-  .project-rail .project-link { flex-basis: 92px; }
-  .project-rail .project-link[data-project="source"] { margin-inline: -12px; }
-  .project-link { flex-basis: 92px; grid-template-rows: auto; gap: 0; padding: 3px 2px; }
+  .project-layout { grid-template-columns: minmax(0, 1fr); gap: 28px; padding: 24px 0 40px; }
+  .project-copy { max-width: 680px; }
+  .project-title { --title-base: clamp(26px, 2.2vw + 18px, 32px); font-size: var(--title-base); line-height: calc(var(--title-base) * 1.02); text-wrap: balance; }
+  .project-copy > .project-subtitle { --context-base: 12.5px; --context-spacing: .2; font-size: var(--context-base); line-height: calc(var(--context-base) * 1.21); letter-spacing: calc(var(--context-spacing) * 1em); text-wrap: balance; }
+  /* A title too long for its column shrinks just enough to stay on one line (--title-em: its width in em, measured
+     in main.js), down to 19px; past that it wraps, balanced. The context line under it (studio · publisher) does the
+     same with no floor: it never wraps (--context-em: its width in em without letter spacing, --context-chars: the
+     letters the spacing adds to). The column is the page (the copy has no box in one column). Both lines keep their
+     full-size height, so the rule and everything below sit at the same place from one project to the next. */
+  @supports (width: 1cqi) {
+    .project-layout { container-type: inline-size; }
+    .project-title { font-size: max(19px, min(var(--title-base), (min(100cqi, 680px) - 2px) / var(--title-em, .01))); }
+    .project-copy > .project-subtitle { font-size: min(var(--context-base), (min(100cqi, 680px) - 2px) / (var(--context-em, .01) + var(--context-chars, 0) * var(--context-spacing))); white-space: nowrap; }
+  }
+  .project-copy > .project-paragraph > .project-description { font-size: 15px; line-height: 1.7; }
+  /* Home: photo, name and pitch in one centred column, in the middle of the screen. The photo is a square that keeps the
+     face in view (the desktop's taller frame holds it by its bottom-left corner), smaller on short screens so the page
+     still fits on one screen. */
+  .about-layout { grid-template-columns: minmax(0, 1fr); justify-items: center; align-content: center; gap: 30px; min-height: calc(100svh - 58px - var(--dock-height) - env(safe-area-inset-bottom)); padding: 24px 0 40px; }
+  .about-photo { width: min(340px, 76vw); width: min(340px, 76vw, 40svh); height: auto; aspect-ratio: 1; }
+  .about-photo-panel { inset: 0; border-radius: 8px; }
+  .about-photo-image { object-position: 50% 22%; }
+  .about-copy-wrap { justify-self: center; max-width: 560px; text-align: center; }
+  /* The name grows from phones to tablets and the lines around it grow with it, in the desktop's proportions (hello
+     .68, roles .33, tagline .365, buttons .25 of the name), never below their phone sizes. Set on the whole home so its
+     spacing can follow the pitch's height (see "The home page on a short screen" below). */
+  .about-layout { --about-name: clamp(30px, 3vw + 20px, 44px); }
+  .about-copy-wrap .about-title { font-size: var(--about-name); }
+  .about-hello { font-size: max(26px, var(--about-name) * .68); }
+  .about-roles { font-size: max(12px, var(--about-name) * .33); }
+  .about-tagline { font-size: max(15px, var(--about-name) * .365); }
+  .about-discover, .about-contacts a, .about-contacts > * { font-size: max(10px, var(--about-name) * .25); }
+  .about-hello { transform-origin: center bottom; }
+  .about-tagline { margin: 22px auto 0; }
+  .about-actions { justify-content: center; gap: 12px 10px; margin-top: 26px; }
+  .about-contacts { justify-content: center; }
+  /* The identity card keeps its facts on one line, side by side: where they don't all fit, a longer value wraps in its
+     own column (the columns share the room so the short ones stay whole) rather than dropping a fact to a second row. */
+  .project-facts dl { display: grid; grid-auto-flow: column; grid-auto-columns: auto; }
+  .project-facts dd { text-wrap: balance; }
+}
+/* Phones, upright or on their side: a tighter card, with the facts' shorter wordings, so it holds on one line. */
+@media (max-width: 520px), (max-width: 1180px) and (max-height: 540px) and (orientation: landscape) {
+  .project-facts { padding: 9px 10px; }
+  .project-facts dl { column-gap: 14px; }
+  .project-facts dl > div::before { left: -7.5px; }
+  .project-facts dt { font-size: 9px; }
+  .project-facts dd { font-size: 12.5px; }
+  .project-facts .fact-full { display: none; }
+  .project-facts .fact-short { display: inline; }
+}
+/* The narrowest phones (a column under 335px, so screens under 375px): closer facts, then the whole card shrinks just
+   enough to stay on one line, the same for every project. 308 is the room the longest card takes at full size (Impact:
+   305px); a longer one would wrap, as above. */
+@container (max-width: 334.9px) {
+  .project-facts { --fact: min(1px, 100cqi / 308); padding-inline: calc(9 * var(--fact)); }
+  .project-facts dl { column-gap: calc(11 * var(--fact)); }
+  .project-facts dl > div::before { left: calc(-6 * var(--fact)); }
+  .project-facts dt { font-size: calc(8.8 * var(--fact)); letter-spacing: .08em; }
+  .project-facts dd { font-size: calc(12.3 * var(--fact)); }
 }
 
+/* Tablets on their side, big tablets and narrow windows: the column is centred at a reading width, the copy's, with the
+   media lined up on it and room for the edge arrows beside it. The pages it holds, sliding in or out, keep its width. */
+@media (min-width: 901px) and (max-width: 1180px), (min-width: 901px) and (hover: none) and (max-width: 1440px) {
+  :root { --gutter: max(64px, 5.5vw); --dock-height: 76px; }
+  .project-view { width: min(100%, 680px); margin-inline: auto; }
+}
+
+/* Tablets upright and phones: the column fills the screen; the edge arrows give way to the dock, its logos closer. */
+@media (max-width: 900px) {
+  :root { --gutter: 24px; --dock-height: 72px; }
+  .page-arrows { display: none; }
+}
+@media (max-width: 900px), (max-width: 1180px) and (max-height: 540px) and (orientation: landscape) {
+  .dock-inner { gap: 12px; }
+  .dock-inner > .about-link { flex-basis: 44px; padding: 3px 2px; }
+  .project-rail { gap: 20px; }
+  .project-link, .project-rail .project-link { flex-basis: 88px; padding: 3px 2px; }
+  .project-rail .project-link[data-project="source"] { margin-inline: -12px; }
+}
+
+/* Phones. */
 @media (max-width: 520px) {
-  .project-copy { --pitch-font-size: 12.6px; }
-  .portfolio { padding-right: 16px; padding-left: 16px; }
-  .project-dock { padding-right: 16px; padding-left: 16px; }
+  :root { --gutter: 20px; --dock-height: 64px; }
+  .topline { height: 56px; }
   .topline-actions { gap: 8px; }
-  .topline { flex-wrap: wrap; gap: 10px; height: auto; min-height: 70px; padding: 12px 0 24px; }
-  .resume-link { gap: 5px; }
+  .resume-link { gap: 6px; }
   .resume-icon { width: 20px; height: 20px; font-size: 13px; }
-  .project-layout, .about-layout { gap: 22px; padding-top: 20px; }
-  .gallery-shell { margin-top: 7px; }
+  .project-layout { gap: 24px; padding-top: 18px; }
+  .gallery-shell { margin-top: 6px; }
   .gallery-arrow { width: 25px; }
   .gallery { gap: 5px; }
-  .gallery-thumb { flex-basis: calc((100% - 20px) / 5); }
-  .project-title, .about-title { --title-size: 36px; }
-  .project-description { font-size: 12.6px; line-height: 1.75; }
-  .project-meta { margin-top: 18px; }
+  /* Three thumbnails across, big enough to make out (their files are 480px wide). */
+  .gallery-thumb { flex-basis: calc((100% - 10px) / 3); }
+  .project-copy > .project-subtitle { --context-base: 11px; --context-spacing: .16; }
+  .dock-inner { gap: 10px; }
+  .dock-inner > .about-link { flex-basis: 40px; }
+  .project-rail { gap: 16px; }
+  .project-link, .project-rail .project-link { flex-basis: 86px; }
+  .about-layout { gap: 26px; min-height: calc(100svh - 56px - var(--dock-height) - env(safe-area-inset-bottom)); }
 }
 
-@media (max-width: 360px) {
-  .wordmark { font-size: 9px; }
-  .topline-actions { gap: 6px; }
-  .resume-link { gap: 4px; font-size: 9px; }
-  .resume-icon { flex: 0 0 18px; width: 18px; height: 18px; font-size: 12px; }
+/* Small phones: the resume link drops its "Download" to stay on the name's line. */
+@media (max-width: 374px) {
+  .resume-prefix { display: none; }
+}
+
+/* The home page on a short screen (a small phone, any phone with its browser's bars out, a tablet on its side, a low
+   window): what it lacks to hold above the dock (--home-lack) is taken from its spaces first, 60px at most, then from
+   the photo, so the three buttons are in view on arrival. A screen with enough height keeps everything at full size.
+   94px (90 on phones) is the room of the spaces around the photo and the pitch, --home-pitch the pitch's height: 260px
+   with the name at its full 44px, 2.1px less for each pixel the name loses on narrower screens (the pitch shrinks a
+   little faster than that as its lines reach their phone sizes, so this stays at most 5px over it); its buttons take
+   two rows up to 444px wide. Phones on their side have their own rule below. */
+@supports (height: 1svh) {
+  @media (max-width: 1180px), (hover: none) and (max-width: 1440px) {
+    .about-layout {
+      --home-pitch: calc(260px - (44px - var(--about-name)) * 2.1);
+      --home-photo: min(340px, 76vw, 40svh);
+      --home-lack: calc(58px + var(--dock-height) + env(safe-area-inset-bottom) + 94px + var(--home-photo) + var(--home-pitch) - 100svh);
+      --home-squeeze: clamp(0px, var(--home-lack), 60px);
+      gap: calc(30px - var(--home-squeeze) / 6);
+      padding: calc(24px - var(--home-squeeze) / 6) 0 calc(40px - var(--home-squeeze) * .4);
+    }
+    .about-photo { width: max(110px, var(--home-photo) - max(0px, var(--home-lack) - 60px)); }
+    .about-tagline { margin-top: calc(22px - var(--home-squeeze) * 2 / 15); }
+    .about-actions { margin-top: calc(26px - var(--home-squeeze) * 2 / 15); }
+  }
+  /* From 901px wide (tablets on their side, low windows) the photo gives first, down to 200px, leaving the pitch and its
+     spaces their full room with 6px to spare; only then do the spaces give, and the photo again. */
+  @media (min-width: 901px) and (max-width: 1180px), (min-width: 901px) and (hover: none) and (max-width: 1440px) {
+    .about-layout { --home-photo: min(340px, 40svh, max(200px, 100svh - 58px - var(--dock-height) - env(safe-area-inset-bottom) - 94px - var(--home-pitch) - 6px)); }
+  }
+  @media (max-width: 520px) {
+    .about-layout {
+      --home-lack: calc(56px + var(--dock-height) + env(safe-area-inset-bottom) + 90px + var(--home-photo) + var(--home-pitch) - 100svh);
+      gap: calc(26px - var(--home-squeeze) / 6);
+    }
+  }
+  @media (max-width: 444px) {
+    .about-layout { --home-pitch: 285px; }
+  }
+}
+
+/* In that one column a project opens on its title and studios, then come the
+   media, the facts card and the texts. The copy's box steps aside (display: contents) so its parts and
+   the media share the page's column and can be put in that order; the glow drawn around that box goes with it. Its
+   texts keep the copy's reading width while the rules run as wide as the media (upright tablets, 728-900px, where the
+   media is wider), and on pages with a toy (.toy-stage) its parts stay above the toy's canvas. */
+@media (max-width: 1180px), (hover: none) and (max-width: 1440px) {
+  .project-layout { row-gap: 0; }
+  .project-layout > .project-copy { display: contents; }
+  .project-layout > .project-copy::before { content: none; }
+  .project-layout > .project-copy > :not(.copy-rule, .project-paragraph) { max-width: min(100%, 680px); }
+  .project-layout .project-paragraph > .project-description { max-width: calc(680px - 17 * var(--u)); }
+  .project-layout > .project-copy > :not(.project-facts, .project-paragraph) { order: -1; }
+  .project-layout > .media-stack { margin-top: 28px; }
+  .toy-stage > .project-copy > * { position: relative; z-index: 1; }
+  /* Section titles: the line runs under the title instead of beside it. */
+  .project-layout .project-paragraph > .project-subtitle::after { content: none; }
+  .project-layout .project-paragraph > .project-subtitle + .copy-rule { display: block; margin-top: 8px; }
+  .project-layout .project-paragraph > .project-description { margin-top: 10px; }
+  @media (max-width: 520px) {
+    .project-layout > .media-stack { margin-top: 24px; }
+  }
+}
+
+/* Phones on their side: the same column, as wide as a 16:9 picture that fills the height of the screen (12px above and
+   below it), a slimmer top line and dock, and on the home page the photo beside the pitch. The dock would cover a
+   sixth of that height: it steps aside while the page is scrolled down (is-dock-hidden, see main.js). */
+@media (max-width: 1180px) and (max-height: 540px) and (orientation: landscape) {
+  :root { --dock-height: 56px; --column: max(440px, (100svh - 24px) * 16 / 9); }
+  .topline { height: 48px; }
+  .page-arrows { display: none; }
+  .project-dock { transition: translate 320ms cubic-bezier(.2, .7, .2, 1); }
+  html.is-dock-hidden .project-dock { translate: 0 100%; }
+  .project-view { width: 100%; margin-top: 0; min-height: auto; }
+  /* The page keeps its full width, the column is its padding: a page sliding in or out stays where it was drawn. */
+  .project-layout { padding: 14px max(0px, (100% - var(--column)) / 2) 32px; }
+  .project-layout > .media-stack { margin-top: 18px; }
+  .project-title { --title-base: 24px; }
+  /* On the projects the top line and the dock line up with the column; the home page is wider. Between the two they
+     narrow or widen with the slide, at its pace. */
+  .topline, .dock-inner { margin-inline: auto; }
+  .is-project-page :is(.topline, .dock-inner) { width: min(100%, var(--column)); }
+  body:has(.page-outgoing) :is(.topline, .dock-inner) { transition: width 900ms cubic-bezier(.65, 0, .35, 1); }
+  /* The photo leaves the pitch the 405px its three buttons take on one row, where the screen is wide enough for both. On
+     the shortest screens the spaces give way, 30px at most, as they do upright. */
+  .about-layout {
+    --home-lack: calc(48px + var(--dock-height) + env(safe-area-inset-bottom) + 28px + 212px - 100svh);
+    --home-squeeze: clamp(0px, var(--home-lack), 30px);
+    grid-template-columns: auto minmax(0, 460px); justify-content: center; justify-items: start; align-content: center; gap: 36px;
+    min-height: calc(100svh - 48px - var(--dock-height) - env(safe-area-inset-bottom));
+    padding: calc(12px - var(--home-squeeze) * .2) 0 calc(16px - var(--home-squeeze) * .25);
+  }
+  .about-photo { width: auto; height: min(300px, 100svh - 48px - var(--dock-height) - env(safe-area-inset-bottom) - 64px, max(150px, 100vw - 2 * max(var(--gutter), env(safe-area-inset-left)) - 36px - 405px)); aspect-ratio: 1; }
+  .about-photo-panel { inset: 0; border-radius: 8px; }
+  .about-photo-image { object-position: 50% 22%; }
+  .about-copy-wrap { justify-self: start; text-align: left; }
+  .about-copy-wrap { --about-name: 28px; }
+  .about-hello { transform-origin: left bottom; }
+  .about-roles { margin-top: calc(10px - var(--home-squeeze) * .1); }
+  .about-tagline { margin: calc(14px - var(--home-squeeze) * .2) 0 0; }
+  .about-actions, .about-contacts { justify-content: flex-start; }
+  .about-actions { margin-top: calc(18px - var(--home-squeeze) * .25); }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -833,16 +1098,6 @@ img.hero-image { object-fit: cover; }
 .dock-reveal-zone { display: none; }
 @media (hover: hover) and (pointer: fine) {
   .project-dock { opacity: 1; translate: 0 0; visibility: visible; transition: opacity 320ms ease, translate 400ms ease, visibility 0s; }
-}
-
-@media (max-width: 900px) {
-  .about-layout { grid-template-columns: minmax(0, 1fr); gap: 28px; min-height: auto; padding: 24px 0 38px; }
-  .about-photo { justify-self: center; width: min(460px, 100%); height: clamp(220px, 56vw, 360px); }
-  .about-copy-wrap { max-width: 640px; }
-  .about-copy-wrap .about-title { font-size: clamp(30px, 6vw, 46px); }
-  .about-rule { margin-top: 22px; }
-  .about-tagline { margin-top: 46px; }
-  .about-actions { margin-top: 26px; }
 }
 
 /* Arrival animation of the home page, on the first load only (index.html's head script, playIntro in JS/main.js),

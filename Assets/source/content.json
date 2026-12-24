@@ -17,15 +17,15 @@
         "sections": [
             {
                 "title": "THE GAME",
-                "content": "**Source** is a 2D exploration and puzzle game where the player is the only source of light in a dark labyrinth. Players must navigate the maze, using their light to reveal hidden paths and protect themselves from creatures lurking in the shadows."
+                "content": "**Source** is a 2D exploration and puzzle game where you are the **only source of light** in a dark labyrinth. Find your way through the maze, using your light to reveal hidden paths and protect yourself from creatures lurking in the shadows."
             },
             {
                 "title": "MY ROLE",
-                "content": "**Source** is a 2D exploration and puzzle game where the player is the only source of light in a dark labyrinth. Players must navigate the maze, using their light to reveal hidden paths and protect themselves from creatures lurking in the shadows."
+                "content": "My main job was the game design, built around one simple idea: your light is both **your eyes and your tool**. I also handled part of the sound design, to make the darkness even more tense. Alongside all that, I helped write the game's documentation."
             },
             {
                 "title": "DESIGN CHALLENGES",
-                "content": "**Source** is a 2D exploration and puzzle game where the player is the only source of light in a dark labyrinth. Players must navigate the maze, using their light to reveal hidden paths and protect themselves from creatures lurking in the shadows."
+                "content": "Designing a game where you **can't see everything** raises one big question: how do you guide players without showing them the way? Danger and secrets had to be hinted at rather than shown. We also spent a lot of time on the **atmosphere**, polishing the light and the sounds to make getting lost in the maze feel real."
             }
         ],
         "titleToy": {

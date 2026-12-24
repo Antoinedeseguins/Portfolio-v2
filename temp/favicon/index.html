@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8" />
+<title>Antoine de Seguins | Game Designer & QA Analyst</title>
+<link id="favicon" rel="icon" href="1-gras.svg" type="image/svg+xml" />
+<style>
+  body { margin: 0; padding: 32px; background: #f4f5f2; color: #171b1b; font: 14px/1.4 "Segoe UI", system-ui, sans-serif; }
+  h1 { margin: 0 0 4px; font-size: 20px; }
+  p.intro { margin: 0 0 24px; color: #454d4c; }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; max-width: 1200px; }
+  .card { padding: 18px; border: 1px solid rgba(23, 27, 27, .13); border-radius: 10px; background: #fff; cursor: pointer; transition: border-color .15s, box-shadow .15s; }
+  .card:hover { border-color: #737b7a; }
+  .card.on { border-color: #1769f5; box-shadow: 0 0 0 2px #1769f5 inset; }
+  .card h2 { margin: 0 0 12px; font-size: 15px; }
+  .card h2 small { color: #737b7a; font-weight: 400; }
+  .big { display: block; width: 96px; height: 96px; margin: 0 auto 14px; }
+  .sizes { display: flex; align-items: end; justify-content: center; gap: 18px; margin-bottom: 14px; color: #737b7a; font-size: 11px; }
+  .sizes span { display: grid; justify-items: center; gap: 4px; }
+  .tab-strip { display: flex; align-items: end; height: 34px; padding: 0 8px; border-radius: 6px 6px 0 0; }
+  .tab { display: flex; align-items: center; gap: 8px; width: 210px; height: 28px; padding: 0 10px; border-radius: 8px 8px 0 0; font: 12px "Segoe UI", sans-serif; white-space: nowrap; overflow: hidden; }
+  .tab img { flex: none; width: 16px; height: 16px; }
+  .tab.idle { width: 150px; background: transparent; }
+  .light { background: #dfe3e7; margin-bottom: 8px; }
+  .light .tab { background: #fff; color: #1f1f1f; }
+  .light .tab.idle { background: transparent; color: #474747; }
+  .dark { background: #202124; }
+  .dark .tab { background: #35363a; color: #e8eaed; }
+  .dark .tab.idle { background: transparent; color: #bdc1c6; }
+  .hint { margin-top: 10px; color: #737b7a; font-size: 12px; text-align: center; }
+  .card.on .hint { color: #1769f5; }
+</style>
+</head>
+<body>
+<h1>Favicon : 6 propositions de A gris</h1>
+<p class="intro">Clique sur une carte : le favicon de <b>cet onglet</b> devient celui-là, pour le voir en vrai dans ta barre d'onglets.</p>
+<div class="grid" id="grid"></div>
+<script>
+  const options = [
+    ["1-gras.svg", "1. Gras", "comme les titres du site"],
+    ["2-leger.svg", "2. Léger", "traits plus fins"],
+    ["3-arrondi.svg", "3. Arrondi", "bouts et pointe arrondis"],
+    ["4-pastille-claire.svg", "4. Pastille claire", "A gris sur carré gris clair"],
+    ["5-pastille-grise.svg", "5. Pastille grise", "carré gris, A clair"],
+    ["6-rond.svg", "6. Rond", "rond gris, A clair"],
+  ];
+  const grid = document.getElementById("grid");
+  const link = document.getElementById("favicon");
+  const tabs = (file, cls) => `<div class="tab-strip ${cls}"><div class="tab"><img src="${file}" alt="">Antoine de Seguins | Game Designer</div><div class="tab idle"><img src="${file}" alt="">Autre onglet</div></div>`;
+  for (const [file, name, note] of options) {
+    const card = document.createElement("div");
+    card.className = "card";
+    card.innerHTML = `<h2>${name} <small>· ${note}</small></h2>
+      <img class="big" src="${file}" alt="">
+      <div class="sizes"><span><img src="${file}" width="16" height="16" alt="">16 px</span><span><img src="${file}" width="32" height="32" alt="">32 px</span><span><img src="${file}" width="48" height="48" alt="">48 px</span></div>
+      ${tabs(file, "light")}${tabs(file, "dark")}
+      <div class="hint">Cliquer pour l'essayer dans l'onglet</div>`;
+    card.addEventListener("click", () => {
+      link.href = file + "?t=" + Date.now();
+      for (const other of grid.children) other.classList.toggle("on", other === card);
+      card.querySelector(".hint").textContent = "Dans l'onglet en ce moment";
+      for (const other of grid.children) if (other !== card) other.querySelector(".hint").textContent = "Cliquer pour l'essayer dans l'onglet";
+    });
+    grid.append(card);
+  }
+  grid.children[0].click();
+</script>
+</body>
+</html>

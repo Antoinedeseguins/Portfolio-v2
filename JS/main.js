@@ -16,16 +16,17 @@ const projects = [
   { id: "vahana", folder: "vahana/img", images: ["vahana1.webp", "vahana2.webp", "vahana3.webp"] },
 ];
 const primaryProjectOrder = ["spaceage", "aeon", "age", "necromunda", "impact", "source", "proteo", "vahana", "arup"];
+// WebP copies, 900px wide, of the original PNGs kept beside them (1 MB each).
 const transparentDockLogos = {
-  spaceage: "Assets/spaceageracer/spaceage-logo.png?v=20261014-2",
-  aeon: "Assets/aeonmustdie/aeon-logo.png",
-  age: "Assets/ageofsigmar/age-logo.png",
-  necromunda: "Assets/necromunda/necro-logo.png",
-  arup: "Assets/arup/arup-logo.png",
-  impact: "Assets/impact/impact-logo.png",
-  source: "Assets/source/source-logo.png",
-  proteo: "Assets/proteo/proteo-logo.png",
-  vahana: "Assets/vahana/vahana-logo.png",
+  spaceage: "Assets/spaceageracer/spaceage-logo.webp",
+  aeon: "Assets/aeonmustdie/aeon-logo.webp",
+  age: "Assets/ageofsigmar/age-logo.webp",
+  necromunda: "Assets/necromunda/necro-logo.webp",
+  arup: "Assets/arup/arup-logo.webp",
+  impact: "Assets/impact/impact-logo.webp",
+  source: "Assets/source/source-logo.webp",
+  proteo: "Assets/proteo/proteo-logo.webp",
+  vahana: "Assets/vahana/vahana-logo.webp",
 };
 const aboutMedia = { id: "about" };
 function projectSlug(title) {
@@ -33,13 +34,17 @@ function projectSlug(title) {
   return { "Necromunda-Underhive-Wars": "Necromunda", "Age-of-Sigmar-Storm-Ground": "Age-of-Sigmar" }[slug] || slug;
 }
 
+// Each page the visitor opens is a step in the browser's history, so Back (a phone's above all) returns to the one
+// before instead of leaving the site. The page the address already leads to (the first one, or one reached through Back
+// or Forward) has its step: its address is only tidied up.
 function updatePageUrl(page) {
+  const opensStep = (projectFromUrl() || aboutMedia) !== page;
   const url = new URL(siteBaseUrl);
   if (page !== aboutMedia) {
     if (useHashNavigation) url.hash = projectSlug(page.title);
     else url.pathname = new URL(projectSlug(page.title), siteBaseUrl).pathname;
   }
-  history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
+  history[opensStep ? "pushState" : "replaceState"](null, "", `${url.pathname}${url.search}${url.hash}`);
   updatePageMeta(page);
 }
 
@@ -91,6 +96,14 @@ resumeLink.addEventListener("click", () => {
   resumeLink.classList.add("is-downloading");
 });
 resumeLink.addEventListener("animationend", () => resumeLink.classList.remove("is-downloading"));
+
+// One pixel of the screen in CSS pixels, for what has to fall on whole ones whatever the browser's zoom (the section
+// markers, see --ring-size in the CSS). Zooming, or moving the window to another screen, changes it.
+function measureDevicePixel() {
+  document.documentElement.style.setProperty("--device-pixel", `${1 / (window.devicePixelRatio || 1)}px`);
+}
+measureDevicePixel();
+window.addEventListener("resize", measureDevicePixel);
 document.querySelector(".project-dock").addEventListener("contextmenu", (event) => {
   if (event.target instanceof Element && event.target.closest(".project-link img, svg.dock-logo, .about-preview")) {
     event.preventDefault();
@@ -150,6 +163,7 @@ function mediaPreview(project, index) {
 }
 
 function renderHeroMarkup(project, imageIndex) {
+  const touch = window.matchMedia("(hover: none)").matches;
   if (project.id === "spaceage" && imageIndex === -2) return `
     <div class="hero-frame controller-frame">
       <div class="controller-viewer">
@@ -168,9 +182,10 @@ function renderHeroMarkup(project, imageIndex) {
           <aside class="controller-detail" id="controller-detail" aria-label="Selected component" hidden>
             <div class="controller-detail-copy" aria-live="polite" aria-atomic="true"><h3></h3><p></p></div>
           </aside>
+          <button class="controller-caption" type="button" aria-expanded="false" hidden><span class="controller-caption-head"><span class="controller-caption-name"></span><svg class="controller-caption-icon" viewBox="0 0 10 10" aria-hidden="true"><path d="M5 1v8M1 5h8"/></svg></span><span class="controller-caption-text"></span></button>
           <div class="controller-gesture" aria-hidden="true">
-            <span class="controller-gesture-item"><svg viewBox="0 0 24 28" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="24" rx="7"/><path d="M5 11h14M12 2v9M12 5v3"/></svg><span><strong>Drag</strong><span>to rotate</span></span></span>
-            <span class="controller-gesture-item"><svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"><path d="m10 10 3 15 3-6 6-3-12-6Z M10 2v3M2 10h3M4 4l2 2M16 4l-2 2M4 16l2-2"/></svg><span><strong>Click a point</strong><span>to explore</span></span></span>
+            <span class="controller-gesture-item">${touch ? `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"><path d="m18 8 4 4-4 4M2 12h20M6 8l-4 4 4 4"/></svg>` : `<svg viewBox="0 0 24 28" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="24" rx="7"/><path d="M5 11h14M12 2v9M12 5v3"/></svg>`}<span><strong>Drag</strong><span>to rotate</span></span></span>
+            <span class="controller-gesture-item">${touch ? `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"><path d="M22 14a8 8 0 0 1-8 8M18 11v-1a2 2 0 0 0-4 0M14 10V9a2 2 0 0 0-4 0v1M10 9.5V4a2 2 0 0 0-4 0v10M18 11a2 2 0 1 1 4 0v3a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg>` : `<svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"><path d="m10 10 3 15 3-6 6-3-12-6Z M10 2v3M2 10h3M4 4l2 2M16 4l-2 2M4 16l2-2"/></svg>`}<span><strong>${touch ? "Tap" : "Click"} a point</strong><span>to explore</span></span></span>
           </div>
           <div class="controller-view-actions">            <button type="button" data-viewer-action="reset" aria-label="Reset controller view" title="Reset view"><svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M4 8a6 6 0 1 1 .5 5M4 3v5h5"/></svg></button>          </div>
         </div>
@@ -267,13 +282,18 @@ function enableGalleryDrag(gallery, initialScrollLeft = 0) {
     snapToProject(scrollDirection);
   });
   let previousWidth = cycleWidth();
+  let previousRoom = gallery.clientWidth;
   const resizeObserver = new ResizeObserver(() => {
     const width = cycleWidth();
     canScroll();
     if (previousWidth > 0 && width > 0 && width !== previousWidth) {
       wrapScroll(gallery.scrollLeft / previousWidth * width);
+    } else if (gallery === projectRail && snapFrame === null && gallery.clientWidth !== previousRoom) {
+      // The dock narrows or widens around its logos (phones on their side): they stay where they are on screen.
+      wrapScroll(gallery.scrollLeft + (previousRoom - gallery.clientWidth) / 2);
     }
     previousWidth = width;
+    previousRoom = gallery.clientWidth;
   });
   resizeObserver.observe(gallery);
   const stopMomentum = () => {
@@ -401,6 +421,41 @@ function enableGalleryDrag(gallery, initialScrollLeft = 0) {
     };
     momentumFrame = requestAnimationFrame(tick);
   };
+  // Glides the copy of an item nearest the middle (detail.selector) to the middle of the strip, when the strip scrolls.
+  gallery.addEventListener("gallery-center", (event) => {
+    if (!canScroll() || !gallery.isConnected) return;
+    const bounds = gallery.getBoundingClientRect();
+    const middle = bounds.left + bounds.width / 2;
+    const offset = [...gallery.querySelectorAll(event.detail.selector)]
+      .map((item) => { const rect = item.getBoundingClientRect(); return rect.left + rect.width / 2 - middle; })
+      .reduce((closest, value) => Math.abs(value) < Math.abs(closest) ? value : closest, Infinity);
+    if (!Number.isFinite(offset) || Math.abs(offset) < 1) return;
+    stopMomentum();
+    nativeScrollActive = false;
+    const start = gallery.scrollLeft;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      wrapScroll(start + offset);
+      return;
+    }
+    const startedAt = performance.now();
+    gallery.classList.add("is-coasting");
+    const tick = (now) => {
+      if (!gallery.isConnected) {
+        stopMomentum();
+        return;
+      }
+      const progress = Math.min((now - startedAt) / 700, 1);
+      const eased = progress * progress * progress * (progress * (progress * 6 - 15) + 10);
+      // The strip itself may be narrowing on the way (see the ResizeObserver above): its middle is what counts.
+      wrapScroll(start + offset * eased + (bounds.width - gallery.clientWidth) / 2);
+      if (progress === 1) {
+        stopMomentum();
+        return;
+      }
+      snapFrame = requestAnimationFrame(tick);
+    };
+    snapFrame = requestAnimationFrame(tick);
+  });
   gallery.addEventListener("gallery-dispose", () => {
     stopMomentum();
     resizeObserver.disconnect();
@@ -510,7 +565,7 @@ function projectNavigationDirection(project, clickedThumbnail = null) {
 }
 
 function renderDockImage(project) {
-  const src = transparentDockLogos[project.id] || `Assets/${project.folder.replace(/\/img$/, "")}/${project.id}-logo.png`;
+  const src = transparentDockLogos[project.id] || `Assets/${project.folder.replace(/\/img$/, "")}/${project.id}-logo.webp`;
   const bounds = dockLogoBounds[project.id];
   if (bounds) {
     return `<svg class="dock-logo" viewBox="${bounds.join(" ")}" preserveAspectRatio="xMidYMid meet" aria-hidden="true" focusable="false"><image href="${src}" width="1774" height="887" /></svg>`;
@@ -589,14 +644,19 @@ function replaceProjectView(markup, navigationDirection, animateTransition) {
   }
   pendingHeroDirection = null;
   pendingHeroIndex = null;
+  // A page opens at its top: where pages are taller than the screen (phones, tablets), the next one would otherwise
+  // open wherever the last one was scrolled to, mid-text.
+  const scrolledBy = window.scrollY;
+  if (scrolledBy > 0) window.scrollTo({ top: 0, behavior: "instant" });
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const outgoingPage = animateTransition && !reducedMotion ? projectView.firstElementChild : null;
   if (outgoingPage) {
     // Preserve the grid position before switching to absolute positioning.
     // Recentring with percentages can shift at fractional browser zoom levels.
+    // Raised by the scroll just undone, it leaves from where it was on screen.
     const bounds = outgoingPage.getBoundingClientRect();
     const viewBounds = projectView.getBoundingClientRect();
-    outgoingPage.style.setProperty("--page-outgoing-top", `${bounds.top - viewBounds.top}px`);
+    outgoingPage.style.setProperty("--page-outgoing-top", `${bounds.top - viewBounds.top - scrolledBy}px`);
     outgoingPage.style.width = `${bounds.width}px`;
   }
   projectView.querySelectorAll("video").forEach((video) => {
@@ -623,6 +683,7 @@ function replaceProjectView(markup, navigationDirection, animateTransition) {
   incomingPage.removeAttribute("aria-hidden");
   incomingPage.removeAttribute("inert");
   incomingPage.style.removeProperty("translate");
+  incomingPage.style.removeProperty("--page-preview-top");
   if (preview) {
     incomingPage.querySelectorAll("video").forEach((video) => {
       video.controls = false;
@@ -641,13 +702,20 @@ function replaceProjectView(markup, navigationDirection, animateTransition) {
   } else {
     projectView.replaceChildren(incomingPage, ...(outgoingPage ? [outgoingPage] : []));
   }
-  if (!outgoingPage) return;
+  // The top line and the dock take the page's width on phones on their side. Set once the leaving page is marked as such,
+  // below, so that they follow the slide.
+  const alignFrame = () => document.body.classList.toggle("is-project-page", incomingPage.classList.contains("project-layout"));
+  if (!outgoingPage) {
+    alignFrame();
+    return;
+  }
   incomingPage.classList.add("page-entering");
   previousProjectButton.disabled = true;
   nextProjectButton.disabled = true;
 
   outgoingPage.classList.remove("page-entering", "page-outgoing");
   outgoingPage.classList.add("page-outgoing");
+  alignFrame();
   outgoingPage.setAttribute("aria-hidden", "true");
   outgoingPage.setAttribute("inert", "");
   outgoingPage.querySelectorAll("video").forEach((video) => video.removeAttribute("autoplay"));
@@ -758,7 +826,10 @@ const toyModules = {
   "magnetic-cube": () => import(new URL("three.js/impact/magnetic-cube.js?v=54", document.baseURI).href),
   "voxel-title": () => import(new URL("three.js/impact/magnetic-cube.js?v=54", document.baseURI).href),
 };
-const supportsMiniGames = () => window.matchMedia("(hover: hover) and (pointer: fine)").matches;
+// Mini-games, and the icons that start them, only where they are played: with a mouse, on the desktop layout. Not on
+// touch screens, nor in one column (phones, tablets, windows up to 1180px wide: "Tablets and phones" in the CSS).
+const miniGamesMedia = window.matchMedia("(hover: hover) and (pointer: fine) and (min-width: 1181px)");
+const supportsMiniGames = () => miniGamesMedia.matches;
 
 // Until its toy runs, Source's avatar is painted with the same canvas call as source-light.js:
 // the CSS background renders the SVG visibly bolder, and the swap showed as the page slid in.
@@ -927,7 +998,7 @@ function enableHeroDrag(frame) {
     track.append(frame.querySelector(".controller-viewer"));
     let disposed = false;
     frame.addEventListener("hero-dispose", () => { disposed = true; }, { once: true });
-    import(new URL("three.js/space-age-racer/controller-viewer/controller-viewer.js?v=71", document.baseURI).href)
+    import(new URL("three.js/space-age-racer/controller-viewer/controller-viewer.js?v=77", document.baseURI).href)
       .then(module => { if (!disposed && frame.isConnected) return module.enableController(frame); })
       .catch(error => {
         if (!disposed) { frame.querySelector(".controller-error").hidden = false; frame.classList.add("controller-unavailable"); }
@@ -1166,19 +1237,68 @@ function formatProjectText(value) {
 }
 
 // A project's identity card: its key facts by name in content.json ("facts"), shown in this order with these labels,
-// each only if given.
+// each only if given. A fact can have a shorter wording for phones ("factsShort"), where the card is one tight row.
 const projectFactLabels = { role: "Role", duration: "Duration", team: "Team", engine: "Engine", platforms: "Platforms", tools: "Tools" };
 
-function renderProjectFacts(facts = {}) {
+function renderProjectFacts(facts = {}, factsShort = {}) {
   const shown = Object.entries(projectFactLabels).filter(([key]) => facts[key]);
   if (!shown.length) return "";
-  return `<div class="project-facts"><dl aria-label="Project facts">${shown.map(([key, label]) => `<div><dt>${label}</dt><dd>${escapeText(facts[key])}</dd></div>`).join("")}</dl></div>`;
+  const value = (key) => factsShort[key] && factsShort[key] !== facts[key]
+    ? `<span class="fact-full">${escapeText(facts[key])}</span><span class="fact-short">${escapeText(factsShort[key])}</span>`
+    : escapeText(facts[key]);
+  return `<div class="project-facts"><dl aria-label="Project facts">${shown.map(([key, label]) => `<div><dt>${label}</dt><dd>${value(key)}</dd></div>`).join("")}</dl></div>`;
 }
+
+// The widths of each title and context line (studio · publisher) in em: a one-column layout shrinks one that would
+// wrap just enough to keep it on one line (styles.css: --title-em; --context-em, measured without its letter spacing,
+// which the layouts set apart, and --context-chars, the letters that spacing applies to). Measured once the contents
+// are in, then again whenever fonts finish loading, so it always matches the font on screen; until the first measure
+// they wrap as before.
+const headingFits = new Map();
+function headingFitStyle(project) {
+  const fit = headingFits.get(project.id);
+  return fit ? `--title-em: ${fit.title}; --context-em: ${fit.context}; --context-chars: ${fit.chars};` : "";
+}
+function measureHeadingFits() {
+  const probe = document.createElement("div");
+  probe.className = "project-copy";
+  probe.setAttribute("aria-hidden", "true");
+  // In an empty box: these lines are far wider than a phone's screen, which would zoom out for a moment to fit them and
+  // lose the reader's place in the page and the dock's.
+  probe.style.cssText = "position: absolute; top: 0; left: 0; width: 0; height: 0; overflow: hidden; visibility: hidden;";
+  probe.innerHTML = '<span class="project-title"></span><p class="project-subtitle"></p>';
+  const [title, context] = probe.children;
+  const measured = "display: inline-block; width: max-content; max-width: none; margin: 0; white-space: nowrap; font-size: 100px;";
+  title.style.cssText = measured;
+  context.style.cssText = `${measured} letter-spacing: 0;`;
+  document.body.append(probe);
+  for (const project of projects) {
+    if (!project.title) continue;
+    title.textContent = project.title;
+    context.textContent = project.context || "";
+    headingFits.set(project.id, {
+      title: (title.getBoundingClientRect().width / 100).toFixed(4),
+      context: (context.getBoundingClientRect().width / 100).toFixed(4),
+      chars: [...(project.context || "")].length,
+    });
+  }
+  probe.remove();
+  projectView.querySelectorAll(".project-layout[data-project-id]").forEach((page) => {
+    const fit = headingFits.get(page.dataset.projectId);
+    if (!fit) return;
+    page.style.setProperty("--title-em", fit.title);
+    page.style.setProperty("--context-em", fit.context);
+    page.style.setProperty("--context-chars", fit.chars);
+  });
+}
+document.fonts.ready.then(measureHeadingFits);
+document.fonts.addEventListener("loadingdone", measureHeadingFits);
 
 function projectPageMarkup(project, imageIndex) {
   const tags = project.tags || [];
+  const fitStyle = headingFitStyle(project);
   return `
-    <div class="project-layout${tags.includes("Quality Assurance") ? " is-qa-project" : ""}" data-project-id="${escapeText(project.id)}">
+    <div class="project-layout${tags.includes("Quality Assurance") ? " is-qa-project" : ""}" data-project-id="${escapeText(project.id)}"${fitStyle ? ` style="${fitStyle}"` : ""}>
       ${renderMediaMarkup(project, imageIndex)}
       <div class="project-copy">
         ${!supportsMiniGames() ? `<h1 class="project-title">${escapeText(project.title)}</h1>` : project.id === "age" ? `<div class="sigmar-title-row"><h1 class="project-title">${escapeText(project.title)}</h1><span class="sigmar-hammer" aria-hidden="true"><img src="three.js/ageofsigmar/storm-hammer-compact-v2.png?v=1" alt="" draggable="false" decoding="async" /></span></div>` : project.id === "spaceage" ? `<div class="space-racer-title-row"><div class="space-racer-heading"><h1 class="project-title">${escapeText(project.title)}</h1><button class="space-racer-play" type="button" aria-label="Play Space Age Racer" aria-pressed="false"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5 19 12 9 19Z" fill="currentColor"/></svg></button></div></div>` : project.id === "proteo" ? `<div class="proteo-title-row"><h1 class="project-title">${escapeText(project.title)}</h1><button class="proteo-play" type="button" aria-label="Grab the Proteo ball" aria-pressed="false"><img src="three.js/proteo/proteo-ball-red.svg?v=7" alt="" draggable="false" /></button></div>` : project.id === "aeon" ? `<div class="aeon-title-row"><h1 class="project-title"><button class="aeon-strike" type="button" aria-label="${escapeText(project.title)}">${escapeText(project.title)}</button></h1><span class="aeon-fist-halo" aria-hidden="true"></span><img class="aeon-title-logo" src="three.js/aeon/fist-aeon.png" alt="" aria-hidden="true" draggable="false" /></div>` : project.id === "arup" ? `<div class="arup-title-row"><h1 class="project-title arup-title">
@@ -1203,7 +1323,7 @@ function projectPageMarkup(project, imageIndex) {
         </div>` : `<h1 class="project-title">${escapeText(project.title)}</h1>`}
         <div class="copy-rule" aria-hidden="true"></div>
         ${project.context ? `<p class="project-subtitle">${escapeText(project.context)}</p>` : ""}
-        ${renderProjectFacts(project.facts)}
+        ${renderProjectFacts(project.facts, project.factsShort)}
         ${(project.sections || []).filter((section) => section.title || section.content).map((section) => `
           <section class="project-paragraph">
             ${section.title ? `<h2 class="project-subtitle"><span class="section-dot" aria-hidden="true"></span>${escapeText(section.title)}</h2>` : ""}
@@ -1293,15 +1413,15 @@ function renderProject(project, imageIndex = project.video ? -1 : 0, galleryScro
       .then(module => { if (racerPlay.isConnected && !racerPlay.closest(".page-outgoing")) module.enableRacer(racerPlay); })
       .catch(error => console.error("Racer interaction could not be loaded", error));
   const necroPlay = projectView.querySelector(".necro-play");
-  if (necroPlay && window.matchMedia("(hover: hover) and (pointer: fine)").matches)
-    import(new URL("three.js/necromunda/shooting-gallery.js?v=16", document.baseURI).href)
+  if (necroPlay && supportsMiniGames())
+    import(new URL("three.js/necromunda/shooting-gallery.js?v=17", document.baseURI).href)
       .then(async module => {
         await document.fonts.ready;
         if (necroPlay.isConnected && !necroPlay.closest(".page-outgoing")) module.enableGallery(necroPlay);
       }).catch(error => console.error("Necromunda interaction could not be loaded", error));
   const aeonTitle = projectView.querySelector(".aeon-strike");
-  if (aeonTitle && window.matchMedia("(hover: hover) and (pointer: fine)").matches)
-    import(new URL("three.js/aeon/aeon-brawler.js?v=59", document.baseURI).href)
+  if (aeonTitle && supportsMiniGames())
+    import(new URL("three.js/aeon/aeon-brawler.js?v=60", document.baseURI).href)
       .then(async module => {
         const logo = aeonTitle.closest(".aeon-title-row")?.querySelector(".aeon-title-logo");
         await Promise.all([document.fonts.ready, logo?.decode().catch(() => {})]);
@@ -1312,11 +1432,13 @@ function renderProject(project, imageIndex = project.video ? -1 : 0, galleryScro
   projectRail.querySelectorAll(".project-link").forEach((button) => {
     button.setAttribute("aria-current", button.dataset.project === project.id ? "page" : "false");
   });
+  // Where the dock can't show every logo (phones, tablets upright), the current project's slides to its middle.
+  projectRail.dispatchEvent(new CustomEvent("gallery-center", { detail: { selector: '.project-link[aria-current="page"]' } }));
   projectView.setAttribute("aria-busy", "false");
   updatePageUrl(project);
 }
 
-function renderAbout(navigationDirection = -1) {
+function renderAbout(navigationDirection = -1, animateTransition = true) {
   pageArrows.hidden = false;
   previousProjectButton.disabled = false;
   nextProjectButton.disabled = false;
@@ -1324,13 +1446,13 @@ function renderAbout(navigationDirection = -1) {
   setAboutSelected(true);
   projectView.setAttribute("aria-busy", "true");
   const aboutMarkup = aboutPageMarkup();
-  replaceProjectView(aboutMarkup, navigationDirection, true);
+  replaceProjectView(aboutMarkup, navigationDirection, animateTransition);
   // A small desk diorama sits right of the pitch; it stays drawn while the page slides out. It is built the first time
   // the page has slid in (or its arrival animation has played), then kept: later visits show it as it was left,
   // sliding in with the page.
   const aboutPage = projectView.firstElementChild;
   const aboutRoom = aboutPage?.querySelector(".about-room");
-  if (aboutRoom && getComputedStyle(aboutRoom).display !== "none") import(new URL("three.js/about/desk-room.js?v=394", document.baseURI).href)
+  if (aboutRoom && getComputedStyle(aboutRoom).display !== "none") import(new URL("three.js/about/desk-room.js?v=430", document.baseURI).href)
     .then(module => {
       const show = () => {
         if (!aboutPage.isConnected || aboutPage.classList.contains("page-outgoing")) return;
@@ -1492,6 +1614,12 @@ function updatePageDragPreview(drag) {
     drag.previewDirection = direction;
   }
   drag.preview.style.translate = `${direction * window.innerWidth + drag.deltaX}px 0`;
+  // It sits where it will come to rest once dropped, so it doesn't jump into place: in the middle of the view's
+  // minimum height when it is shorter (desktop), at the top where pages are taller than the screen (phones, tablets).
+  // A page opens at its top (replaceProjectView), so it is held there however far the current one is scrolled.
+  const minHeight = parseFloat(getComputedStyle(projectView).minHeight) || 0;
+  const restingTop = Math.max(0, minHeight - drag.preview.getBoundingClientRect().height) / 2;
+  drag.preview.style.setProperty("--page-preview-top", `${restingTop + window.scrollY}px`);
 }
 
 document.addEventListener("pointerdown", (event) => {
@@ -1636,6 +1764,13 @@ projectView.addEventListener("click", (event) => {
     const offMiddle = (thumbnail) => { const rect = thumbnail.getBoundingClientRect(); return Math.abs(rect.left + rect.width / 2 - bounds.left - bounds.width / 2); };
     [...gallery.querySelectorAll(`.gallery-thumb[data-image="${mediaLink.dataset.showMedia}"]`)]
       .sort((a, b) => offMiddle(a) - offMiddle(b))[0]?.click();
+    // In one column (phones, tablets) the media may have scrolled out of sight above the text: the page goes back up to it.
+    const mediaTop = mediaLink.closest(".project-layout").querySelector(".hero-frame").getBoundingClientRect().top;
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (mediaTop < 0) {
+      holdDockAside();
+      window.scrollBy({ top: mediaTop - 16, behavior: reducedMotion ? "instant" : "smooth" });
+    }
     return;
   }
   const mediaButton = event.target.closest("[data-media-direction]");
@@ -1673,15 +1808,68 @@ projectView.addEventListener("click", (event) => {
   }));
 });
 
-function renderPageFromUrl() {
+// Phones on their side are too short to keep the dock over the page: it steps aside as the page is scrolled down, and
+// comes back when it is scrolled up, at either end of the page (so after a page change too) or when the keyboard
+// reaches it. The distances let a finger settle without making it come and go.
+const sidewaysPhoneMedia = window.matchMedia("(max-width: 1180px) and (max-height: 540px) and (orientation: landscape)");
+const projectDock = document.querySelector(".project-dock");
+let dockLastY = window.scrollY;
+// Where the page last changed direction.
+let dockTurnY = dockLastY;
+let dockHeldAside = false;
+function updateDock() {
+  const end = document.documentElement.scrollHeight - window.innerHeight;
+  // Held within the page: an iPhone's bounce at either end isn't a change of direction.
+  const y = Math.max(0, Math.min(window.scrollY, end));
+  if ((y - dockLastY) * (dockLastY - dockTurnY) < 0) dockTurnY = dockLastY;
+  dockLastY = y;
+  if (!sidewaysPhoneMedia.matches || y <= 8 || y >= end - projectDock.offsetHeight) showDock();
+  else if (y - dockTurnY > 12) pageRoot.classList.add("is-dock-hidden");
+  else if (dockTurnY - y > 40 && !dockHeldAside) showDock();
+}
+function showDock() {
+  pageRoot.classList.remove("is-dock-hidden");
+}
+// The page goes up by itself, to show a media: the dock stays out of its way until the reader scrolls again.
+function holdDockAside() {
+  if (!sidewaysPhoneMedia.matches) return;
+  dockHeldAside = true;
+  pageRoot.classList.add("is-dock-hidden");
+}
+for (const type of ["touchstart", "wheel", "keydown"]) window.addEventListener(type, () => {
+  if (!dockHeldAside) return;
+  dockHeldAside = false;
+  dockTurnY = dockLastY;
+}, { passive: true });
+window.addEventListener("scroll", updateDock, { passive: true });
+sidewaysPhoneMedia.addEventListener("change", updateDock);
+projectDock.addEventListener("focusin", (event) => { if (event.target.matches(":focus-visible")) showDock(); });
+
+// Back, Forward or an address typed by hand. One move can fire both events: the second finds its page already shown.
+function renderPageFromUrl(event) {
+  // Still loading: initializePortfolio opens the address itself.
+  if (!projectView.firstElementChild) return;
   const project = projectFromUrl();
+  const shownProject = aboutLink.getAttribute("aria-pressed") === "true" ? undefined : projects.find((item) => item.id === activeProjectId);
+  if (project === shownProject) return updatePageUrl(project || aboutMedia);
+  // A phone's own swipe back has already slid the page in: it isn't slid a second time.
+  const animateTransition = !event.hasUAVisualTransition;
   if (project) {
     const direction = projectNavigationDirection(project);
-    renderProject(project, project.video ? -1 : 0, 0, true, direction);
-  } else renderAbout(-1);
+    renderProject(project, project.video ? -1 : 0, 0, animateTransition, direction);
+  } else renderAbout(-1, animateTransition);
 }
+// A page opens at its top, also through Back (see replaceProjectView).
+history.scrollRestoration = "manual";
 window.addEventListener("hashchange", renderPageFromUrl);
 window.addEventListener("popstate", renderPageFromUrl);
+// Crossing the mini-games' limit (a window resized past 1180px, a pointer changing) redraws the open project in place,
+// so its title gains or loses its game straight away.
+miniGamesMedia.addEventListener("change", () => {
+  if (aboutLink.getAttribute("aria-pressed") === "true") return;
+  const project = projects.find((item) => item.id === activeProjectId);
+  if (project) renderProject(project, activeImageIndex, projectView.querySelector(".gallery")?.scrollLeft ?? 0, false);
+});
 document.querySelector(".wordmark").addEventListener("click", (event) => {
   event.preventDefault();
   if (finishActivePageTransition || pageDrag || mediaDragActive
@@ -1708,18 +1896,22 @@ async function initializePortfolio() {
       || !Array.isArray(content.tags) || !Array.isArray(content.sections)
       || !content.sections.every(section => typeof section.title === "string" && typeof section.content === "string")
       || (content.facts !== undefined && (typeof content.facts !== "object" || content.facts === null
-        || !Object.entries(content.facts).every(([key, value]) => key in projectFactLabels && typeof value === "string")))) {
+        || !Object.entries(content.facts).every(([key, value]) => key in projectFactLabels && typeof value === "string")))
+      || (content.factsShort !== undefined && (typeof content.factsShort !== "object" || content.factsShort === null
+        || !Object.entries(content.factsShort).every(([key, value]) => key in projectFactLabels && typeof value === "string")))) {
       throw new Error(`Contenu JSON invalide ou langue absente : ${folder}/${language}`);
     }
     project.title = content.title;
     project.tags = content.tags;
     project.context = content.context;
     project.facts = content.facts;
+    project.factsShort = content.factsShort;
     project.sections = content.sections;
     project.titleToy = content.titleToy;
     project.titleCube = content.titleCube;
   }));
   renderProjectRail();
+  measureHeadingFits();
   const initialProject = projectFromUrl();
   if (initialProject) {
     renderProject(initialProject);
