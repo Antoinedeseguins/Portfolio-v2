@@ -567,6 +567,29 @@ img.hero-image { object-fit: cover; }
 @media (hover: none) {
   .hero-arrow { opacity: 1; pointer-events: auto; }
 }
+/* Phones and tablets: a button in the picture's corner, dressed like the controller's, shows it on the whole screen
+   (openMediaLightbox in main.js). Its touch area is bigger than it looks. */
+.hero-fullscreen { display: none; }
+@media (max-width: 1180px), (hover: none) and (max-width: 1440px) {
+  .hero-fullscreen { position: absolute; z-index: 1; right: 8px; bottom: 8px; display: grid; place-items: center; width: 30px; height: 30px; box-sizing: border-box; padding: 0; border: 1px solid #ffffff80; border-radius: 10px; background: #ffffffe0; color: #526470; -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); box-shadow: 0 8px 28px #3346520a; cursor: pointer; transition: opacity 160ms ease; }
+  .hero-fullscreen::after { position: absolute; inset: -6px; content: ""; }
+  .hero-fullscreen svg { display: block; width: 16px; height: 16px; }
+  .hero-frame.is-dragging .hero-fullscreen { opacity: 0; pointer-events: none; }
+}
+.media-lightbox { position: fixed; z-index: 1000; inset: 0; background: #101313; cursor: zoom-out; animation: media-lightbox-in 200ms ease-out both; }
+.media-lightbox::backdrop { background: #101313; }
+.media-lightbox.is-closing { pointer-events: none; animation: media-lightbox-out 160ms ease-in both; }
+.media-lightbox-image { position: absolute; inset: 0; display: block; width: 100%; height: 100%; box-sizing: border-box; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); object-fit: contain; user-select: none; -webkit-user-drag: none; animation: media-lightbox-image-in 240ms cubic-bezier(.2, .7, .25, 1) both; }
+.media-lightbox-close { position: absolute; top: max(12px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right)); display: grid; place-items: center; width: 32px; height: 32px; box-sizing: border-box; padding: 0; border: 1px solid #ffffff33; border-radius: 10px; background: #ffffff1f; color: #fff; -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); cursor: pointer; }
+.media-lightbox-close::after { position: absolute; inset: -6px; content: ""; }
+.media-lightbox-close svg { display: block; width: 16px; height: 16px; }
+.media-lightbox-close:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+@keyframes media-lightbox-in { from { opacity: 0; } }
+@keyframes media-lightbox-out { to { opacity: 0; } }
+@keyframes media-lightbox-image-in { from { scale: .96; } }
+@media (prefers-reduced-motion: reduce) {
+  .media-lightbox, .media-lightbox-image { animation: none; }
+}
 .gallery-shell { position: relative; width: 100%; margin-top: calc(8 * var(--u)); }
 .gallery-arrow { position: absolute; z-index: 1; top: 0; bottom: calc(3 * var(--u)); display: grid; width: calc(32 * var(--u)); place-items: center; padding: 0; border: 0; border-radius: calc(4 * var(--u)); color: #fff; cursor: pointer; font-size: calc(28 * var(--u)); line-height: 1; opacity: 0; pointer-events: none; transition: opacity 160ms ease; }
 .gallery-arrow span { display: block; transform: scaleY(1.6); }

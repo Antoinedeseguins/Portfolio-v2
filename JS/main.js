@@ -116,6 +116,8 @@ let activeProjectId = "spaceage";
 let activeImageIndex = 0;
 let pageDrag = null;
 let mediaDragActive = false;
+// The picture shown full screen (openMediaLightbox).
+let mediaLightbox = null;
 let pendingHeroDirection = null;
 let pendingHeroIndex = null;
 // Once the visitor takes control of the media (thumbnail, arrows, swipe...), the 7 s slideshow stops until the next
@@ -197,10 +199,14 @@ function renderHeroMarkup(project, imageIndex) {
   const media = imageIndex === -1 && project.video
     ? `<video class="hero-image" src="${project.video}" poster="${videoPoster(project)}" muted playsinline controlslist="nodownload" preload="metadata" aria-label="${project.title} video"></video><img class="hero-video-fallback" hidden src="${videoPoster(project)}" alt="" aria-hidden="true" fetchpriority="high" />`
     : `<img class="hero-image" src="${imagePath(project, project.images[imageIndex])}" alt="${project.title}, image ${imageIndex + 1}" fetchpriority="high" />`;
+  // Pictures get a full screen button on phones and tablets (shown by the CSS only there); videos have their own, in
+  // their controls.
+  const fullscreenButton = imageIndex === -1 && project.video ? "" : `
+    <button class="hero-fullscreen" type="button" aria-label="View full screen"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8V3.5H8M12 3.5h4.5V8M16.5 12v4.5H12M8 16.5H3.5V12"/></svg></button>`;
   return `<div class="hero-frame">
     <div class="hero-track">${media}</div>
     <button class="hero-arrow" type="button" data-media-direction="-1" aria-label="Previous media"><span aria-hidden="true">‹</span></button>
-    <button class="hero-arrow" type="button" data-media-direction="1" aria-label="Next media"><span aria-hidden="true">›</span></button>
+    <button class="hero-arrow" type="button" data-media-direction="1" aria-label="Next media"><span aria-hidden="true">›</span></button>${fullscreenButton}
   </div>`;
 }
 
@@ -635,12 +641,14 @@ async function playIntro(page) {
 
 function replaceProjectView(markup, navigationDirection, animateTransition) {
   if (projectView.firstElementChild) endIntro();
+  // Its history step is left alone: the page change may have just added its own.
+  closeMediaLightbox(true);
   finishActivePageTransition?.();
   if (pageDrag) {
     const pointerId = pageDrag.pointerId;
     pageDrag = null;
     projectView.classList.remove("is-pointer-dragging");
-    if (projectView.hasPointerCapture(pointerId)) projectView.releasePointerCapture(pointerId);
+    if (pointerId !== undefined && projectView.hasPointerCapture(pointerId)) projectView.releasePointerCapture(pointerId);
   }
   pendingHeroDirection = null;
   pendingHeroIndex = null;
@@ -989,6 +997,45 @@ function enableToy(frame) {
   else start();
 }
 
+// Touch swipes (the page, the media): touch events rather than pointer events, so that scrolling and pinch zoom stay
+// the browser's own. A touch is claimed only once its first clear move goes sideways; up or down, it is left alone.
+// Near the screen's sides, a swipe is left to the phone's own Back gesture.
+const SWIPE_EDGE = 20;
+
+function findTouch(event, touchId) {
+  return [...event.changedTouches].find((touch) => touch.identifier === touchId);
+}
+
+// Zoomed in, a swipe moves around the enlarged page.
+function swipeCanStart(touch) {
+  return (window.visualViewport?.scale ?? 1) <= 1.01
+    && touch.clientX >= SWIPE_EDGE && touch.clientX <= window.innerWidth - SWIPE_EDGE;
+}
+
+// "x" once the touch clearly moves sideways and can still be claimed, "y" when it is the browser's (up or down, or
+// already scrolling), null while the move is too small to tell.
+function swipeAxis(event, swipe, touch) {
+  const deltaX = touch.clientX - swipe.startX;
+  const deltaY = touch.clientY - swipe.startY;
+  if (Math.max(Math.abs(deltaX), Math.abs(deltaY)) < 4) return null;
+  return Math.abs(deltaX) > Math.abs(deltaY) && event.cancelable ? "x" : "y";
+}
+
+function trackSwipe(swipe, event, touch) {
+  swipe.samples.push([event.timeStamp, touch.clientX]);
+  while (event.timeStamp - swipe.samples[0][0] > 150) swipe.samples.shift();
+}
+
+// Whether a swipe let go moves on: past `distance`, or flung. The finger's speed over its last tenth of a second
+// counts: a quick flick is enough, a flick back cancels.
+function swipeMovesOn(swipe, event, touch, distance) {
+  const recent = swipe.samples.find(([time]) => event.timeStamp - time <= 100);
+  const elapsed = recent ? event.timeStamp - recent[0] : 0;
+  const speed = elapsed > 0 ? (touch.clientX - recent[1]) / elapsed : 0;
+  if (Math.abs(speed) < .5) return Math.abs(swipe.deltaX) >= distance;
+  return Math.sign(speed) === Math.sign(swipe.deltaX) && Math.abs(swipe.deltaX) >= 24;
+}
+
 function enableHeroDrag(frame) {
   const isController = frame.classList.contains("controller-frame");
   if (isController) {
@@ -1037,6 +1084,8 @@ function enableHeroDrag(frame) {
     }
   }
   let drag = null;
+  // How far the picture must be dragged for the next one to come in when it is let go.
+  const swipeThreshold = (width) => Math.max(40, Math.min(100, width * .12));
   let previews = [];
   let animations = [];
   let settling = false;
@@ -1095,15 +1144,16 @@ function enableHeroDrag(frame) {
     const releasedDrag = drag;
     drag = null;
     frame.classList.remove("is-dragging");
-    if (frame.hasPointerCapture(event.pointerId)) frame.releasePointerCapture(event.pointerId);
+    if (event.pointerId !== undefined && frame.hasPointerCapture(event.pointerId)) frame.releasePointerCapture(event.pointerId);
     if (!releasedDrag.moved) {
       cleanup();
       return;
     }
     // A swipe is taking control even when it falls short and the picture springs back.
     if (!automatic) mediaAutoplayStopped = true;
-    const threshold = Math.max(40, Math.min(100, releasedDrag.width * .12));
-    const advance = forcedDirection !== null || (!cancelled && Math.abs(releasedDrag.deltaX) >= threshold);
+    // A finger's swipe has already been judged, its speed included (endTouch).
+    const advance = forcedDirection !== null
+      || (!cancelled && (releasedDrag.movesOn ?? Math.abs(releasedDrag.deltaX) >= swipeThreshold(releasedDrag.width)));
     const direction = forcedDirection ?? (releasedDrag.deltaX < 0 ? 1 : -1);
     const transitionDuration = automatic ? 2000 : forcedDirection !== null ? 650 : 800;
     const nextIndex = releasedDrag.targetIndex ?? adjacentMediaIndex(releasedDrag.project, releasedDrag.currentIndex, direction);
@@ -1187,6 +1237,58 @@ function enableHeroDrag(frame) {
   frame.addEventListener("pointerup", (event) => finish(event));
   frame.addEventListener("pointercancel", (event) => finish(event, true));
   frame.addEventListener("lostpointercapture", (event) => finish(event, true));
+
+  // Touch screens: the same with a finger (see swipeAxis). Not on the video's controls bar, nor on the 3D controller,
+  // which the finger turns.
+  let touchSwipe = null;
+  frame.addEventListener("touchstart", (event) => {
+    // A second finger: a pinch, not a swipe.
+    if (event.touches.length > 1) {
+      touchSwipe = null;
+      if (drag?.touchId !== undefined) finish({}, true);
+      return;
+    }
+    const touch = event.changedTouches[0];
+    if (isController || drag || settling || !swipeCanStart(touch) || event.target.closest("button")) return;
+    if (image.tagName === "VIDEO" && touch.clientY > frame.getBoundingClientRect().bottom - 48) return;
+    touchSwipe = { touchId: touch.identifier, startX: touch.clientX, startY: touch.clientY };
+  }, { passive: true });
+  frame.addEventListener("touchmove", (event) => {
+    if (touchSwipe) {
+      const touch = findTouch(event, touchSwipe.touchId);
+      if (!touch) return;
+      const axis = swipeAxis(event, touchSwipe, touch);
+      if (!axis) return;
+      const { touchId, startX, startY } = touchSwipe;
+      touchSwipe = null;
+      if (axis !== "x" || drag || settling || !frame.isConnected || projectView.querySelector(".page-outgoing")) return;
+      const project = projects.find((item) => item.id === activeProjectId);
+      if (!project) return;
+      const currentIndex = activeImageIndex;
+      const width = frame.getBoundingClientRect().width;
+      drag = { touchId, startX, startY, deltaX: 0, moved: true, width, project, currentIndex, samples: [] };
+      if (!previews.length) previews = createPreviews(project, currentIndex);
+      mediaDragActive = true;
+      frame.classList.add("is-dragging");
+    }
+    if (drag?.touchId === undefined) return;
+    const touch = findTouch(event, drag.touchId);
+    if (!touch) return;
+    if (event.cancelable) event.preventDefault();
+    trackSwipe(drag, event, touch);
+    drag.deltaX = Math.max(-drag.width, Math.min(drag.width, touch.clientX - drag.startX));
+    track.style.translate = `${drag.deltaX}px 0`;
+  }, { passive: false });
+  const endTouch = (event) => {
+    if (touchSwipe && findTouch(event, touchSwipe.touchId)) touchSwipe = null;
+    if (drag?.touchId === undefined) return;
+    const touch = findTouch(event, drag.touchId);
+    if (!touch) return;
+    if (event.type === "touchend") drag.movesOn = swipeMovesOn(drag, event, touch, swipeThreshold(drag.width));
+    finish({}, event.type === "touchcancel");
+  };
+  frame.addEventListener("touchend", endTouch);
+  frame.addEventListener("touchcancel", endTouch);
   frame.addEventListener("hero-dispose", cleanup);
   const warmProject = projects.find(item => item.id === activeProjectId);
   if (warmProject) {
@@ -1622,14 +1724,36 @@ function updatePageDragPreview(drag) {
   drag.preview.style.setProperty("--page-preview-top", `${restingTop + window.scrollY}px`);
 }
 
-document.addEventListener("pointerdown", (event) => {
-  if (event.pointerType !== "mouse" || event.button !== 0 || event.target.closest("button, a, .gallery-shell, .hero-frame, .toy-widget, .about-room")) return;
-  const bounds = projectView.getBoundingClientRect();
-  if (event.clientY < bounds.top || event.clientY > bounds.bottom || event.target.closest(".topline, .project-dock")) return;
-  if (projectView.querySelector(".page-outgoing")) return;
+// The whole page can be dragged sideways to the previous or next one: with the mouse, or a finger on touch screens.
+// Not from the gallery (it scrolls by itself), the media or the toys, which take their own drags.
+const PAGE_DRAG_SKIP = ".gallery-shell, .hero-frame, .toy-widget, .about-room";
+// How far the page must be dragged for the next one to come in when it is let go.
+const PAGE_DRAG_DISTANCE = 72;
 
+// The page a drag starting there would move, or null when it can't start there, or not right now.
+function draggablePage(target, clientY) {
+  const bounds = projectView.getBoundingClientRect();
+  if (clientY < bounds.top || clientY > bounds.bottom || target.closest(".topline, .project-dock")) return null;
+  if (projectView.querySelector(".page-outgoing")) return null;
   const page = projectView.querySelector(":scope > .page-entering") ?? projectView.firstElementChild;
-  if (!page || page.getAnimations().some((animation) => animation.playState === "running")) return;
+  if (!page || page.getAnimations().some((animation) => animation.playState === "running")) return null;
+  return page;
+}
+
+function movePageDrag(deltaX) {
+  pageDrag.moved = true;
+  pageDrag.deltaX = deltaX;
+  pageDrag.page.style.setProperty("--drag-offset", `${deltaX}px`);
+  pageDrag.page.style.translate = `${deltaX}px 0`;
+  updatePageDragPreview(pageDrag);
+  projectView.classList.add("is-pointer-dragging");
+  window.getSelection()?.removeAllRanges();
+}
+
+document.addEventListener("pointerdown", (event) => {
+  if (event.pointerType !== "mouse" || event.button !== 0 || event.target.closest(`button, a, ${PAGE_DRAG_SKIP}`)) return;
+  const page = draggablePage(event.target, event.clientY);
+  if (!page) return;
   page.classList.remove("page-entering");
   pageDrag = { pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, deltaX: 0, moved: false, page };
   projectView.setPointerCapture(event.pointerId);
@@ -1648,25 +1772,19 @@ projectView.addEventListener("pointermove", (event) => {
   }
   if (!pageDrag.moved && Math.abs(deltaX) < 7) return;
 
-  pageDrag.moved = true;
-  pageDrag.deltaX = deltaX;
-  pageDrag.page.style.setProperty("--drag-offset", `${deltaX}px`);
-  pageDrag.page.style.translate = `${deltaX}px 0`;
-  updatePageDragPreview(pageDrag);
-  projectView.classList.add("is-pointer-dragging");
-  window.getSelection()?.removeAllRanges();
+  movePageDrag(deltaX);
   event.preventDefault();
 });
 
-function finishPageDrag(event, cancelled = false) {
-  if (!pageDrag || event.pointerId !== pageDrag.pointerId) return;
+// Lets the page go: past the distance (or flung, on touch screens) the next one comes in, otherwise both slide back.
+function endPageDrag(moveOn) {
   const drag = pageDrag;
   pageDrag = null;
   projectView.classList.remove("is-pointer-dragging");
-  if (projectView.hasPointerCapture(event.pointerId)) projectView.releasePointerCapture(event.pointerId);
+  if (drag.pointerId !== undefined && projectView.hasPointerCapture(drag.pointerId)) projectView.releasePointerCapture(drag.pointerId);
   if (!drag.moved) return;
 
-  if (!cancelled && Math.abs(drag.deltaX) >= 72) {
+  if (moveOn) {
     pendingPagePreview = drag.preview;
     if (selectAdjacentProject(drag.deltaX < 0 ? 1 : -1)) return;
     pendingPagePreview = null;
@@ -1686,13 +1804,65 @@ function finishPageDrag(event, cancelled = false) {
   }, 220);
 }
 
+function finishPageDrag(event, cancelled = false) {
+  if (!pageDrag || event.pointerId !== pageDrag.pointerId) return;
+  endPageDrag(!cancelled && Math.abs(pageDrag.deltaX) >= PAGE_DRAG_DISTANCE);
+}
 
 projectView.addEventListener("pointerup", (event) => finishPageDrag(event));
 projectView.addEventListener("pointercancel", (event) => finishPageDrag(event, true));
 projectView.addEventListener("lostpointercapture", (event) => finishPageDrag(event, true));
 window.addEventListener("blur", () => {
-  if (pageDrag) finishPageDrag({ pointerId: pageDrag.pointerId }, true);
+  if (pageDrag) endPageDrag(false);
 });
+
+// Touch screens: the page follows a sideways swipe (see swipeAxis).
+let pageSwipeCandidate = null;
+
+projectView.addEventListener("touchstart", (event) => {
+  // A second finger: a pinch, not a swipe.
+  if (event.touches.length > 1) {
+    pageSwipeCandidate = null;
+    if (pageDrag?.touchId !== undefined) endPageDrag(false);
+    return;
+  }
+  if (pageDrag) return;
+  const touch = event.changedTouches[0];
+  if (!swipeCanStart(touch) || event.target.closest(PAGE_DRAG_SKIP)) return;
+  const page = draggablePage(event.target, touch.clientY);
+  if (!page) return;
+  pageSwipeCandidate = { touchId: touch.identifier, startX: touch.clientX, startY: touch.clientY, deltaX: 0, moved: false, page, samples: [] };
+}, { passive: true });
+
+projectView.addEventListener("touchmove", (event) => {
+  const candidate = pageSwipeCandidate;
+  if (candidate) {
+    const touch = findTouch(event, candidate.touchId);
+    if (!touch) return;
+    const axis = swipeAxis(event, candidate, touch);
+    if (!axis) return;
+    pageSwipeCandidate = null;
+    if (axis !== "x" || pageDrag || draggablePage(event.target, candidate.startY) !== candidate.page) return;
+    candidate.page.classList.remove("page-entering");
+    pageDrag = candidate;
+  }
+  if (pageDrag?.touchId === undefined) return;
+  const touch = findTouch(event, pageDrag.touchId);
+  if (!touch) return;
+  if (event.cancelable) event.preventDefault();
+  trackSwipe(pageDrag, event, touch);
+  movePageDrag(touch.clientX - pageDrag.startX);
+}, { passive: false });
+
+function endPageSwipe(event) {
+  if (pageSwipeCandidate && findTouch(event, pageSwipeCandidate.touchId)) pageSwipeCandidate = null;
+  if (pageDrag?.touchId === undefined) return;
+  const touch = findTouch(event, pageDrag.touchId);
+  if (!touch) return;
+  endPageDrag(event.type === "touchend" && swipeMovesOn(pageDrag, event, touch, PAGE_DRAG_DISTANCE));
+}
+projectView.addEventListener("touchend", endPageSwipe);
+projectView.addEventListener("touchcancel", endPageSwipe);
 
 function syncMediaGallery(imageIndex, direction = null, automatic = false) {
   const gallery = projectView.querySelector(".gallery");
@@ -1844,6 +2014,77 @@ for (const type of ["touchstart", "wheel", "keydown"]) window.addEventListener(t
 window.addEventListener("scroll", updateDock, { passive: true });
 sidewaysPhoneMedia.addEventListener("change", updateDock);
 projectDock.addEventListener("focusin", (event) => { if (event.target.matches(":focus-visible")) showDock(); });
+
+// Phones and tablets: the picture on the whole screen, from the button in its corner. Real full screen where the browser
+// allows it for any element (not on iPhones: there the layer covers the window). A tap anywhere, Escape or the phone's
+// Back closes it: opening it adds a step to the history, at the same address, which Back takes away.
+function openMediaLightbox(opener) {
+  const source = opener.closest(".hero-frame")?.querySelector("img.hero-image");
+  if (!source || mediaLightbox) return;
+  // Taking control: the slideshow stops.
+  mediaAutoplayStopped = true;
+  const element = document.createElement("div");
+  element.className = "media-lightbox";
+  element.setAttribute("role", "dialog");
+  element.setAttribute("aria-modal", "true");
+  element.setAttribute("aria-label", source.alt);
+  element.innerHTML = `<img class="media-lightbox-image" alt="" />
+    <button class="media-lightbox-close" type="button" aria-label="Close full screen"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15"/></svg></button>`;
+  const image = element.querySelector(".media-lightbox-image");
+  image.src = source.currentSrc || source.src;
+  image.alt = source.alt;
+  element.addEventListener("click", () => closeMediaLightbox());
+  element.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") closeMediaLightbox();
+    // The arrow keys would change the page underneath.
+    if (event.key === "Escape" || event.key === "ArrowLeft" || event.key === "ArrowRight") event.preventDefault();
+  });
+  // One finger doesn't scroll the page underneath; two still zoom, and once zoomed in, one moves around.
+  element.addEventListener("touchmove", (event) => {
+    if (event.touches.length === 1 && (window.visualViewport?.scale ?? 1) <= 1.01 && event.cancelable) event.preventDefault();
+  }, { passive: false });
+  element.addEventListener("wheel", (event) => event.preventDefault(), { passive: false });
+  document.body.append(element);
+  mediaLightbox = { element, opener, fullscreen: false };
+  history.pushState({ mediaLightbox: true }, "");
+  element.querySelector(".media-lightbox-close").focus({ preventScroll: true });
+  const enterFullscreen = element.requestFullscreen ?? element.webkitRequestFullscreen;
+  if (enterFullscreen && (document.fullscreenEnabled ?? document.webkitFullscreenEnabled)) {
+    try { Promise.resolve(enterFullscreen.call(element)).catch(() => {}); } catch {}
+  }
+}
+
+// fromHistory: Back has already taken its history step away.
+function closeMediaLightbox(fromHistory = false) {
+  if (!mediaLightbox) return;
+  const { element, opener } = mediaLightbox;
+  mediaLightbox = null;
+  if ((document.fullscreenElement ?? document.webkitFullscreenElement) === element) {
+    try { Promise.resolve((document.exitFullscreen ?? document.webkitExitFullscreen).call(document)).catch(() => {}); } catch {}
+  }
+  if (!fromHistory && history.state?.mediaLightbox) history.back();
+  if (opener.isConnected) opener.focus({ preventScroll: true });
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    element.remove();
+    return;
+  }
+  element.classList.add("is-closing");
+  element.addEventListener("animationend", (event) => { if (event.target === element) element.remove(); });
+  window.setTimeout(() => element.remove(), 400);
+}
+
+projectView.addEventListener("click", (event) => {
+  const opener = event.target instanceof Element && event.target.closest(".hero-fullscreen");
+  if (opener) openMediaLightbox(opener);
+});
+// Leaving full screen by the browser's own means (Back on Android, Escape) closes the picture too.
+for (const type of ["fullscreenchange", "webkitfullscreenchange"]) document.addEventListener(type, () => {
+  if (!mediaLightbox) return;
+  if ((document.fullscreenElement ?? document.webkitFullscreenElement) === mediaLightbox.element) mediaLightbox.fullscreen = true;
+  else if (mediaLightbox.fullscreen) closeMediaLightbox();
+});
+// Registered before renderPageFromUrl, which then finds the same page still shown.
+window.addEventListener("popstate", () => closeMediaLightbox(true));
 
 // Back, Forward or an address typed by hand. One move can fire both events: the second finds its page already shown.
 function renderPageFromUrl(event) {
