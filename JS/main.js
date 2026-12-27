@@ -85,6 +85,7 @@ const orderedProjects = [
 ];
 
 const projectView = document.querySelector("#project-view");
+const topline = document.querySelector(".topline");
 const projectRail = document.querySelector("#project-rail");
 const aboutLink = document.querySelector("#about-link");
 const resumeLink = document.querySelector(".resume-link");
@@ -639,6 +640,36 @@ async function playIntro(page) {
   endIntro();
 }
 
+// The top line scrolls away with the page. When the page is changed from further down, the next one, which opens at its
+// top, brings its own copy of the line, and the leaving page takes away what still shows of it; the real line waits,
+// hidden, until the change is over. From the top of a page, the line stays still.
+function carryTopline(page, restingTop) {
+  if (page.querySelector(":scope > .page-topline")) return;
+  pageRoot.classList.add("is-topline-carried");
+  // Phones on their side: its width depends on the page.
+  const wasProject = document.body.classList.contains("is-project-page");
+  document.body.classList.toggle("is-project-page", page.classList.contains("project-layout"));
+  const bounds = topline.getBoundingClientRect();
+  document.body.classList.toggle("is-project-page", wasProject);
+  const viewBounds = projectView.getBoundingClientRect();
+  const copy = topline.cloneNode(true);
+  copy.classList.add("page-topline");
+  copy.setAttribute("aria-hidden", "true");
+  copy.setAttribute("inert", "");
+  copy.style.top = `${bounds.top - viewBounds.top - restingTop}px`;
+  copy.style.left = `${bounds.left - viewBounds.left}px`;
+  copy.style.width = `${bounds.width}px`;
+  page.append(copy);
+}
+
+function releaseTopline() {
+  projectView.querySelectorAll(".page-topline").forEach((copy) => copy.remove());
+  pageRoot.classList.remove("is-topline-carried");
+}
+
+// Where a page sits in the view.
+const topInView = (page) => page.getBoundingClientRect().top - projectView.getBoundingClientRect().top;
+
 function replaceProjectView(markup, navigationDirection, animateTransition) {
   if (projectView.firstElementChild) endIntro();
   // Its history step is left alone: the page change may have just added its own.
@@ -658,6 +689,8 @@ function replaceProjectView(markup, navigationDirection, animateTransition) {
   if (scrolledBy > 0) window.scrollTo({ top: 0, behavior: "instant" });
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const outgoingPage = animateTransition && !reducedMotion ? projectView.firstElementChild : null;
+  const carriesTopline = outgoingPage && (scrolledBy > 0 || pageRoot.classList.contains("is-topline-carried"));
+  if (carriesTopline) carryTopline(outgoingPage, topInView(outgoingPage));
   if (outgoingPage) {
     // Preserve the grid position before switching to absolute positioning.
     // Recentring with percentages can shift at fractional browser zoom levels.
@@ -714,6 +747,7 @@ function replaceProjectView(markup, navigationDirection, animateTransition) {
   // below, so that they follow the slide.
   const alignFrame = () => document.body.classList.toggle("is-project-page", incomingPage.classList.contains("project-layout"));
   if (!outgoingPage) {
+    releaseTopline();
     alignFrame();
     return;
   }
@@ -724,6 +758,7 @@ function replaceProjectView(markup, navigationDirection, animateTransition) {
   outgoingPage.classList.remove("page-entering", "page-outgoing");
   outgoingPage.classList.add("page-outgoing");
   alignFrame();
+  if (carriesTopline) carryTopline(incomingPage, topInView(incomingPage));
   outgoingPage.setAttribute("aria-hidden", "true");
   outgoingPage.setAttribute("inert", "");
   outgoingPage.querySelectorAll("video").forEach((video) => video.removeAttribute("autoplay"));
@@ -736,6 +771,7 @@ function replaceProjectView(markup, navigationDirection, animateTransition) {
     transitionFinished = true;
     window.clearTimeout(transitionTimer);
     outgoingPage.remove();
+    releaseTopline();
     outgoingPage.dispatchEvent(new Event("page-dispose"));
     outgoingPage.querySelectorAll(".hero-frame, .toy-widget").forEach((frame) => frame.dispatchEvent(new Event("hero-dispose")));
     incomingPage.classList.remove("page-entering");
@@ -1722,6 +1758,10 @@ function updatePageDragPreview(drag) {
   const minHeight = parseFloat(getComputedStyle(projectView).minHeight) || 0;
   const restingTop = Math.max(0, minHeight - drag.preview.getBoundingClientRect().height) / 2;
   drag.preview.style.setProperty("--page-preview-top", `${restingTop + window.scrollY}px`);
+  if (window.scrollY > 0) {
+    carryTopline(drag.page, topInView(drag.page));
+    carryTopline(drag.preview, restingTop);
+  }
 }
 
 // The whole page can be dragged sideways to the previous or next one: with the mouse, or a finger on touch screens.
@@ -1801,6 +1841,8 @@ function endPageDrag(moveOn) {
     drag.page.classList.remove("page-returning");
     drag.page.style.removeProperty("translate");
     drag.page.style.removeProperty("--drag-offset");
+    // Unless another change has started meanwhile: it needs them.
+    if (!pageDrag?.moved && !projectView.querySelector(".page-outgoing")) releaseTopline();
   }, 220);
 }
 
